@@ -16,3 +16,10 @@ Fork optimizado basado en [`zwaetschge/assassins-creed-2-android`](https://githu
 - Resolución nativa (`2608×1200`), `gfx=ingame`, `fps=60`.
 - Audio Bluetooth: **limpio (`DirectSound underruns=0`)**.
 - Multitudes densas (20k–26k llamadas D3D9/frame): **~14.0–16.4 fps estables** (`Present` `0.8–1.2 ms`, `lock wait` `20.7–22.9 ms`).
+
+## v0.2.0 (opt38 — Multinúcleo real ARM64)
+- **Atómicos reales en `gen/recomp_s*.c`** (465 archivos, `-O2` completo): `25,081` `lock xadd`, `37` `lock cmpxchg` y `60` `xchg` en memoria convertidos a `__atomic_*` (`__ATOMIC_SEQ_CST`, ARMv8.4 LSE).
+- **`runtime/src/k32_core.c`**: `cs_enter`, `TryEnterCriticalSection` y `LeaveCriticalSection` protegidos con `tm_sync_lock()`.
+- **`runtime/src/core.c`**: `AC_NO_MLOCK=1` por defecto (reversible con `AC_NO_MLOCK=0`); solo el hilo principal se fija a núcleo Prime.
+- **`gfx/d3d9/d3d9_bridge.cpp`**: cola asíncrona `o25`, fix de retorno en `drain()` y `std::recursive_mutex` (`g_o38_d3d_mu`) para llamadas concurrentes D3D9.
+- **Medido en POCO F8 Ultra (`2608×1200` nativo, `gfx=ingame`, Turnip v27):** `54.0–58.3 fps` (`23k–33k` llamadas D3D), `0.0 ms` lock wait, `Present 0.0–0.1 ms`, `DirectSound underruns=0`.

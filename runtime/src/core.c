@@ -699,9 +699,18 @@ static void prime_pin_self(void) {
 }
 
 extern int tm_thread_priority(void);
-int tm_machine_held(void) { return t_holds != 0; }
+static int g_no_mlock = -1;
+static inline int no_mlock_on(void) {
+    if (__builtin_expect(g_no_mlock < 0, 0)) {
+        const char *e = getenv("AC_NO_MLOCK");
+        g_no_mlock = (e && *e == '0') ? 0 : 1;
+    }
+    return g_no_mlock;
+}
+int tm_machine_held(void) { return no_mlock_on() ? 0 : (t_holds != 0); }
 void tm_machine_lock(void) {
     if (!tm_cpu_bound()) tm_cpu_bind();           /* first guest activity of this host thread */
+    if (no_mlock_on()) { if (!t_pinned && t_is_main) { t_pinned = 1; prime_pin_self(); } return; }
     if (!t_pinned) { t_pinned = 1; prime_pin_self(); }
     if (t_holds) tm_fatal("machine lock re-entered");
     const int ls = ls_slot();
@@ -747,6 +756,7 @@ void tm_machine_lock(void) {
 }
 
 void tm_machine_unlock(void) {
+    if (no_mlock_on()) return;
     if (!t_holds) tm_fatal("machine lock released without being held");
     const uint64_t ls_now = tm_now_ns();
     if (t_ls_slot >= 0 && !atomic_load_explicit(&g_ls[t_ls_slot].tid, memory_order_relaxed)) {

@@ -2,6 +2,8 @@
  * Adapted from nfsu2-recompiled (https://github.com/codepdbh/nfsu2-recompiled, MIT License,
  * android/app/src/main/cpp/d3d9_bridge.cpp at v0.14.13); game-specific fix-ups removed. */
 #include "d3d9_bridge.h"
+#include <mutex>
+static std::recursive_mutex g_o38_d3d_mu;
 #include "runtime_log.h"
 #include "dxt_shadow.h"
 #include "vertex_formats.h"
@@ -17,6 +19,10 @@
 #include <android/native_window.h>
 #endif
 #include <atomic>
+#include <cstdio>
+#include <condition_variable>
+#include <cstdlib>
+#include <mutex>
 #include <chrono>
 #include <thread>
 #include <cstdlib>
@@ -35,6 +41,9 @@ extern "C" void dxvkDestroyTestWindow(ANativeWindow* window);
 // Guest vtable entries are runtime shim addresses, one per (interface kind, method); see d3d9_glue.cpp.
 extern "C" uint32_t acD3D9MethodVA(uint32_t kind,uint32_t method);
 extern "C" int tm_machine_yield(void);
+extern "C" int tm_machine_held(void);
+extern "C" void tm_machine_lock(void);
+extern "C" void tm_machine_unlock(void);
 namespace {
 constexpr uint32_t methodBase=0x7e000000;
 enum class Kind:uint32_t {D3D9=1,Device=2,Texture=3,Cube=4,Surface=5,VertexBuffer=6,IndexBuffer=7,
@@ -52,11 +61,198 @@ std::unordered_map<uint32_t,Object> objects;
 // retireGuestObject clears the magic word before freeing.
 constexpr uint32_t kObjMagic=0xAC0D3D91u;
 uint32_t fastDevAddr=0;
+
+namespace o25 {
+static constexpr uint32_t kCmdCap = 32768u;
+static constexpr uint32_t kPayCap = 1048576u;
+struct Cmd {
+  IDirect3DDevice9* dev;
+  uint32_t method;
+  uint32_t payWords;
+  uint64_t payPos;
+  uintptr_t ptr;
+  uint32_t a[6];
+};
+static Cmd g_cmds[kCmdCap];
+static uint32_t g_pay[kPayCap];
+alignas(64) static std::atomic<uint64_t> g_cmdW{0};
+alignas(64) static std::atomic<uint64_t> g_cmdR{0};
+alignas(64) static std::atomic<uint64_t> g_payR{0};
+static uint64_t g_payW = 0;
+    static uint64_t g_localW = 0;
+    static uint64_t g_rCache = 0;
+    static uint64_t g_payRCache = 0;
+    static uint64_t s_drains = 0, s_empty = 0, s_full = 0, s_waitNs = 0;
+    static std::chrono::steady_clock::time_point s_lastLog{};
+static std::mutex g_mu;
+static std::condition_variable g_cv;
+static std::atomic<bool> g_sleeping{false};
+static std::atomic<bool> g_started{false};
+static std::atomic<bool> g_draining{false};
+static D3DVIEWPORT9 g_vp = {};
+static bool g_vpValid = false;
+static int g_enabled = -1;
+
+static inline bool enabled() {
+  if (__builtin_expect(g_enabled < 0, 0)) {
+    const char* e = std::getenv("AC_ASYNC_D3D");
+    g_enabled = (e && e[0] == '0') ? 0 : 1;
+  }
+  return g_enabled != 0;
+}
+static inline void payWrite(uint64_t pos, const void* src, uint32_t words) {
+  uint32_t off = (uint32_t)pos & (kPayCap - 1u);
+  uint32_t first = kPayCap - off;
+  if (__builtin_expect(first >= words, 1)) {
+    std::memcpy(g_pay + off, src, (size_t)words * 4u);
+  } else {
+    std::memcpy(g_pay + off, src, (size_t)first * 4u);
+    std::memcpy(g_pay, static_cast<const uint32_t*>(src) + first, (size_t)(words - first) * 4u);
+  }
+}
+static inline const uint32_t* payRead(uint64_t pos, uint32_t words, uint32_t* tmp) {
+  uint32_t off = (uint32_t)pos & (kPayCap - 1u);
+  uint32_t first = kPayCap - off;
+  if (__builtin_expect(first >= words, 1)) return g_pay + off;
+  std::memcpy(tmp, g_pay + off, (size_t)first * 4u);
+  std::memcpy(tmp + first, g_pay, (size_t)(words - first) * 4u);
+  return tmp;
+}
+static inline void exec(const Cmd& c, uint32_t* tmp) {
+  auto d = c.dev;
+  switch (c.method) {
+    case 37:  d->SetRenderTarget(c.a[0], reinterpret_cast<IDirect3DSurface9*>(c.ptr)); break;
+            case 39:  d->SetDepthStencilSurface(reinterpret_cast<IDirect3DSurface9*>(c.ptr)); break;
+            case 41:  d->BeginScene(); break;
+            case 42:  d->EndScene(); break;
+            case 43:  { float z; std::memcpy(&z,&c.a[3],4); const D3DRECT* pr=(c.payWords>0u)?reinterpret_cast<const D3DRECT*>(payRead(c.payPos,c.payWords,tmp)):nullptr; d->Clear(c.a[0],pr,c.a[1],c.a[2],z,c.a[4]); break; }
+            case 44:  { D3DMATRIX m; std::memcpy(&m,payRead(c.payPos,16u,tmp),64); d->SetTransform(static_cast<D3DTRANSFORMSTATETYPE>(c.a[0]),&m); break; }
+            case 46:  { D3DMATRIX m; std::memcpy(&m,payRead(c.payPos,16u,tmp),64); d->MultiplyTransform(static_cast<D3DTRANSFORMSTATETYPE>(c.a[0]),&m); break; }
+            case 47:  { D3DVIEWPORT9 vp; std::memcpy(&vp, c.a, sizeof(vp)); d->SetViewport(&vp); break; }
+    case 57:  d->SetRenderState(static_cast<D3DRENDERSTATETYPE>(c.a[0]), c.a[1]); break;
+    case 65:  d->SetTexture(c.a[0], reinterpret_cast<IDirect3DBaseTexture9*>(c.ptr)); break;
+    case 67:  d->SetTextureStageState(c.a[0], static_cast<D3DTEXTURESTAGESTATETYPE>(c.a[1]), c.a[2]); break;
+    case 69:  d->SetSamplerState(c.a[0], static_cast<D3DSAMPLERSTATETYPE>(c.a[1]), c.a[2]); break;
+    case 81:  d->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(c.a[0]), c.a[1], c.a[2]); break;
+    case 82:  d->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(c.a[0]), static_cast<int32_t>(c.a[1]), c.a[2], c.a[3], c.a[4], c.a[5]); break;
+    case 87:  d->SetVertexDeclaration(reinterpret_cast<IDirect3DVertexDeclaration9*>(c.ptr)); break;
+    case 92:  d->SetVertexShader(reinterpret_cast<IDirect3DVertexShader9*>(c.ptr)); break;
+    case 94:  d->SetVertexShaderConstantF(c.a[0], reinterpret_cast<const float*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    case 96:  d->SetVertexShaderConstantI(c.a[0], reinterpret_cast<const int*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    case 98:  d->SetVertexShaderConstantB(c.a[0], reinterpret_cast<const BOOL*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    case 100: d->SetStreamSource(c.a[0], reinterpret_cast<IDirect3DVertexBuffer9*>(c.ptr), c.a[1], c.a[2]); break;
+    case 102: d->SetStreamSourceFreq(c.a[0], c.a[1]); break;
+    case 104: d->SetIndices(reinterpret_cast<IDirect3DIndexBuffer9*>(c.ptr)); break;
+    case 107: d->SetPixelShader(reinterpret_cast<IDirect3DPixelShader9*>(c.ptr)); break;
+    case 109: d->SetPixelShaderConstantF(c.a[0], reinterpret_cast<const float*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    case 111: d->SetPixelShaderConstantI(c.a[0], reinterpret_cast<const int*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    case 113: d->SetPixelShaderConstantB(c.a[0], reinterpret_cast<const BOOL*>(payRead(c.payPos, c.payWords, tmp)), c.a[1]); break;
+    default: break;
+  }
+  if (c.payWords > 0u) g_payR.store(c.payPos + c.payWords, std::memory_order_release);
+}
+static void worker() {
+  uint32_t tmp[1024];
+  uint64_t r = 0;
+  for (;;) {
+    uint64_t w = g_cmdW.load(std::memory_order_acquire);
+    if (r == w) {
+      for (int sp = 0; sp < 65536; ++sp) {
+        __asm__ volatile("yield");
+        w = g_cmdW.load(std::memory_order_acquire);
+        if (r != w) break;
+      }
+      if (r == w) {
+        std::unique_lock<std::mutex> lk(g_mu);
+        g_sleeping.store(true, std::memory_order_seq_cst);
+        w = g_cmdW.load(std::memory_order_acquire);
+        if (r == w) g_cv.wait(lk, [&] { return g_cmdW.load(std::memory_order_acquire) != r; });
+        g_sleeping.store(false, std::memory_order_relaxed);
+        w = g_cmdW.load(std::memory_order_acquire);
+      }
+    }
+    while (r != w) {
+      exec(g_cmds[r & (kCmdCap - 1u)], tmp);
+      ++r;
+      if ((r & 15u) == 0u) g_cmdR.store(r, std::memory_order_release);
+    }
+    g_cmdR.store(r, std::memory_order_release);
+  }
+}
+static inline void ensureStarted() {
+  if (__builtin_expect(!g_started.load(std::memory_order_relaxed), 0)) {
+    bool exp = false;
+    if (g_started.compare_exchange_strong(exp, true)) std::thread(worker).detach();
+  }
+}
+static inline void wake() {
+  if (__builtin_expect(g_sleeping.load(std::memory_order_seq_cst), 0)) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_cv.notify_one();
+  }
+}
+static inline void drain(bool allowUnlock = true) {
+        uint64_t target = g_localW;
+        if (g_cmdW.load(std::memory_order_relaxed) != target) {
+            g_cmdW.store(target, std::memory_order_release);
+            if (__builtin_expect(g_sleeping.load(std::memory_order_seq_cst), 0)) wake();
+        }
+        g_rCache = g_cmdR.load(std::memory_order_acquire);
+        if (__builtin_expect(g_rCache >= target, 1)) return;
+        wake();
+        for (int s = 0; s < 4096; ++s) {
+            if (g_cmdR.load(std::memory_order_acquire) >= target) { g_rCache = target; return; }
+            __asm__ volatile("yield");
+        }
+        auto t0 = std::chrono::steady_clock::now();
+        int k = 0;
+        while (g_cmdR.load(std::memory_order_acquire) < target) {
+            if ((++k & 511) == 0) {
+                wake();
+                if (std::chrono::steady_clock::now() - t0 >= std::chrono::milliseconds(2)) break;
+            }
+            __asm__ volatile("yield");
+        }
+        if (g_cmdR.load(std::memory_order_acquire) < target) {
+            bool relock = allowUnlock && tm_machine_held();
+            if (relock) { g_draining.store(true, std::memory_order_release); tm_machine_unlock(); }
+            while (g_cmdR.load(std::memory_order_acquire) < target) { wake(); std::this_thread::yield(); }
+            if (relock) { tm_machine_lock(); g_draining.store(false, std::memory_order_release); }
+        }
+        g_rCache = target;
+    }
+static inline void push(IDirect3DDevice9* dev, uint32_t method, uintptr_t ptr,
+                        uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
+                        const void* pdata = nullptr, uint32_t pwords = 0) {
+        ensureStarted();
+        uint64_t w = g_localW;
+        if (__builtin_expect((w - g_rCache) >= (kCmdCap - 64u), 0)) {
+            g_rCache = g_cmdR.load(std::memory_order_acquire);
+            if ((w - g_rCache) >= (kCmdCap - 64u)) { ++s_full; drain(true); w = g_localW; }
+        }
+        if (__builtin_expect(pwords > 0u && (g_payW - g_payRCache) + pwords > kPayCap - 2048u, 0)) {
+            g_payRCache = g_payR.load(std::memory_order_acquire);
+            if ((g_payW - g_payRCache) + pwords > kPayCap - 2048u) { ++s_full; drain(true); w = g_localW; g_payRCache = g_payR.load(std::memory_order_acquire); }
+        }
+        Cmd& c = g_cmds[w & (kCmdCap - 1u)];
+        c.dev = dev; c.method = method; c.ptr = ptr; c.payWords = pwords; c.payPos = g_payW;
+        c.a[0] = a0; c.a[1] = a1; c.a[2] = a2; c.a[3] = a3; c.a[4] = a4; c.a[5] = a5;
+        if (pwords > 0u) { payWrite(g_payW, pdata, pwords); g_payW += pwords; }
+        uint64_t nw = w + 1u;
+        g_localW = nw;
+        if (__builtin_expect((nw & 7u) == 0u, 0)) {
+            g_cmdW.store(nw, std::memory_order_release);
+            if (__builtin_expect((nw & 31u) == 0u && g_sleeping.load(std::memory_order_seq_cst), 0)) wake();
+        }
+    }
+}
+
 IDirect3DDevice9* fastDev=nullptr;
 void* guestBase;
 uint32_t (*allocateGuest)(uint32_t);
 void (*freeGuest)(uint32_t);
-inline void clearObjCache(){fastDevAddr=0;fastDev=nullptr;}
+inline void clearObjCache(){
+    std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};o25::drain(false);o25::g_vpValid=false;fastDevAddr=0;fastDev=nullptr;}
 static inline __attribute__((always_inline)) Object* findObject(uint32_t address){
     if(__builtin_expect(!address,0))return nullptr;
     auto* p=static_cast<uint8_t*>(guestBase)+address;
@@ -84,9 +280,11 @@ std::atomic<ANativeWindow*> hostWindow{nullptr};
 std::atomic<bool> surfaceRequested{false},surfaceAvailable{false};
 void* pointer(uint32_t address){return address?static_cast<uint8_t*>(guestBase)+address:nullptr;}
 void write(uint32_t address,uint32_t value){if(!address)throw std::runtime_error("Null D3D9 output");std::memcpy(pointer(address),&value,4);}
-uint32_t wrap(IUnknown* native,Kind kind){
-    if(!native)return 0;auto previous=addresses.find(native);if(previous!=addresses.end()){++objects.at(previous->second).references;return previous->second;}
-    static constexpr uint32_t sizes[]={0,17,119,22,22,17,14,14,5,5,5,6,8,10,22,11};
+struct WrapCE { IUnknown* k; uint32_t v; Object* p; };
+static inline size_t o17_widx(const void* k){auto h=reinterpret_cast<uintptr_t>(k)>>4;return (h^(h>>12))&16383u;}
+static WrapCE g_wrapCE[16384] = {};
+__attribute__((noinline)) static uint32_t wrap_slow(IUnknown* native,Kind kind,WrapCE& wc){
+  static constexpr uint32_t sizes[]={0,17,119,22,22,17,14,14,5,5,5,6,8,10,22,11};
     uint32_t count=sizes[static_cast<uint32_t>(kind)];
     uint32_t table=allocateGuest(count*4),object=allocateGuest(16);
     for(uint32_t i=0;i<count;++i)write(table+i*4,acD3D9MethodVA(static_cast<uint32_t>(kind),i));
@@ -95,7 +293,11 @@ uint32_t wrap(IUnknown* native,Kind kind){
     Object* ptr=&it->second;
     uint8_t* op=static_cast<uint8_t*>(guestBase)+object;
     std::memcpy(op+4,&kObjMagic,4);std::memcpy(op+8,&ptr,8);
-    addresses.emplace(native,object);return object;
+    addresses.emplace(native,object);wc.k=native;wc.v=object;wc.p=ptr;return object;
+}
+uint32_t wrap(IUnknown* native,Kind kind){
+  if(!native)return 0;auto& wc=g_wrapCE[o17_widx(native)];if(__builtin_expect(wc.k==native&&wc.v,1)){++wc.p->references;return wc.v;}auto previous=addresses.find(native);if(previous!=addresses.end()){auto& _o=objects.at(previous->second);++_o.references;wc.k=native;wc.v=previous->second;wc.p=&_o;return previous->second;}
+  return wrap_slow(native,kind,wc);
 }
 // The guest handle's kind decides the interface: D3D9 interfaces form single
 // inheritance chains from IUnknown, so once the kind matches, static_cast is
@@ -119,12 +321,13 @@ template<class T>T* nativeObject(uint32_t address){
 }
 uint32_t wrapTexture(IDirect3DBaseTexture9* texture){if(!texture)return 0;switch(texture->GetType()){case D3DRTYPE_TEXTURE:return wrap(texture,Kind::Texture);case D3DRTYPE_CUBETEXTURE:return wrap(texture,Kind::Cube);case D3DRTYPE_VOLUMETEXTURE:return wrap(texture,Kind::VolumeTexture);default:throw std::runtime_error("Unknown D3D9 base texture type");}}
 void retireGuestObject(uint32_t address){
+    std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};o25::drain(false);
     if(address==fastDevAddr)clearObjCache();
     auto found=objects.find(address);if(found==objects.end())return;
     uint8_t* op=static_cast<uint8_t*>(guestBase)+address;
     uint32_t table,zero=0;std::memcpy(&table,op,4);std::memcpy(op+4,&zero,4);
     auto shadow=bufferShadows.find(address);if(shadow!=bufferShadows.end()){freeGuest(shadow->second.guest);bufferShadows.erase(shadow);}
-    freeGuest(table);freeGuest(address);addresses.erase(found->second.native);objects.erase(found);
+    if(found->second.native){auto& wc=g_wrapCE[o17_widx(found->second.native)];if(wc.k==found->second.native){wc.k=nullptr;wc.v=0;wc.p=nullptr;}}freeGuest(table);freeGuest(address);addresses.erase(found->second.native);objects.erase(found);
 }
 void attachTextureSurface(uint32_t texture,uint32_t surface){
     if(!surface)return;
@@ -259,7 +462,7 @@ void shutdownD3D9Bridge(){
         if(static_cast<uint32_t>(it->second.kind)!=kind){++it;continue;}
         auto object=it->second;for(uint32_t n=0;n<object.references;++n)object.native->Release();
         clearObjCache();
-        uint32_t table;std::memcpy(&table,pointer(it->first),4);freeGuest(table);freeGuest(it->first);addresses.erase(object.native);it=objects.erase(it);
+        std::memset(g_wrapCE,0,sizeof(g_wrapCE));uint32_t table;std::memcpy(&table,pointer(it->first),4);freeGuest(table);freeGuest(it->first);addresses.erase(object.native);it=objects.erase(it);
     }
     surfaceRequested=false;surfaceAvailable=false;
 #ifndef __ANDROID__
@@ -292,11 +495,52 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
+    std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};
+  while(__builtin_expect(o25::g_draining.load(std::memory_order_acquire),0)){bool r=tm_machine_held();if(r)tm_machine_unlock();std::this_thread::yield();if(r)tm_machine_lock();}
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
-        switch(method){
+        if (o25::enabled()) {
+      switch(method){
+        case 16:o25::g_vpValid=false;break;
+                    case 37:*argumentCount=3;o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DSurface9>(args[2])),args[1],0,0,0,0,0);return 0;
+                    case 39:*argumentCount=2;o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DSurface9>(args[1])),0,0,0,0,0,0);return 0;
+                    case 41:*argumentCount=1;o25::push(device,41,0,0,0,0,0,0,0);return 0;
+                    case 42:*argumentCount=1;o25::push(device,42,0,0,0,0,0,0,0);return 0;
+                    case 43:{*argumentCount=7;uint32_t cnt=args[1];const void* pr=(cnt&&args[2])?pointer(args[2]):nullptr;if(cnt==0||(pr&&cnt<=16u)){o25::push(device,43,0,cnt,args[3],args[4],args[5],args[6],0,pr,pr?(cnt*4u):0u);return 0;}break;}
+                    case 44:{*argumentCount=3;const void* pm=args[2]?pointer(args[2]):nullptr;if(pm){o25::push(device,44,0,args[1],0,0,0,0,0,pm,16u);return 0;}break;}
+                    case 46:{*argumentCount=3;const void* pm=args[2]?pointer(args[2]):nullptr;if(pm){o25::push(device,46,0,args[1],0,0,0,0,0,pm,16u);return 0;}break;}
+        case 47:{*argumentCount=2;const void* vp=pointer(args[1]);if(vp){uint32_t a[6];std::memcpy(a,vp,24);std::memcpy(&o25::g_vp,vp,24);o25::g_vpValid=true;o25::push(device,47,0,a[0],a[1],a[2],a[3],a[4],a[5]);return 0;}break;}
+        case 48:{*argumentCount=2;if(o25::g_vpValid&&args[1]){std::memcpy(pointer(args[1]),&o25::g_vp,24);return 0;}break;}
+        case 57:*argumentCount=3;o25::push(device,57,0,args[1],args[2],0,0,0,0);return 0;
+        case 65:*argumentCount=3;o25::push(device,65,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DBaseTexture9>(args[2])),args[1],0,0,0,0,0);return 0;
+        case 67:*argumentCount=4;o25::push(device,67,0,args[1],args[2],args[3],0,0,0);return 0;
+        case 69:*argumentCount=4;o25::push(device,69,0,args[1],args[2],args[3],0,0,0);return 0;
+        case 81:*argumentCount=4;o25::push(device,81,0,args[1],args[2],args[3],0,0,0);return 0;
+        case 82:{
+          *argumentCount=7;
+          static uint32_t dipYieldCounter=0;
+          if((++dipYieldCounter&16383u)==0u)tm_machine_yield();
+          o25::push(device,82,0,args[1],args[2],args[3],args[4],args[5],args[6]);
+          return 0;
+        }
+        case 87:*argumentCount=2;o25::push(device,87,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexDeclaration9>(args[1])),0,0,0,0,0,0);return 0;
+        case 92:*argumentCount=2;o25::push(device,92,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexShader9>(args[1])),0,0,0,0,0,0);return 0;
+        case 94:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,94,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);}
+        case 96:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,96,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);}
+        case 98:{*argumentCount=4;uint32_t pw=args[3];if(args[2]&&pw&&pw<=1024u){o25::push(device,98,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);}
+        case 100:*argumentCount=5;o25::push(device,100,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexBuffer9>(args[2])),args[1],args[3],args[4],0,0,0);return 0;
+        case 102:*argumentCount=3;o25::push(device,102,0,args[1],args[2],0,0,0,0);return 0;
+        case 104:*argumentCount=2;o25::push(device,104,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DIndexBuffer9>(args[1])),0,0,0,0,0,0);return 0;
+        case 107:*argumentCount=2;o25::push(device,107,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DPixelShader9>(args[1])),0,0,0,0,0,0);return 0;
+        case 109:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,109,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);}
+        case 111:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,111,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);}
+        case 113:{*argumentCount=4;uint32_t pw=args[3];if(args[2]&&pw&&pw<=1024u){o25::push(device,113,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);}
+        default:break;
+      }
+    } else {
+      switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
         case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
         case 67:*argumentCount=4;return device->SetTextureStageState(args[1],static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),args[3]);
@@ -305,7 +549,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         case 82:{
             *argumentCount=7;
             static uint32_t dipYieldCounter=0;
-            if((++dipYieldCounter&4095u)==0u)tm_machine_yield();
+            if((++dipYieldCounter&16383u)==0u)tm_machine_yield();
             return device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
         }
         case 87:*argumentCount=2;return device->SetVertexDeclaration(nativeObject<IDirect3DVertexDeclaration9>(args[1]));
@@ -321,9 +565,12 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         case 111:*argumentCount=4;return device->SetPixelShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);
         case 113:*argumentCount=4;return device->SetPixelShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);
         default:break;
-        }
+        
+      }
     }
-    Object* entry=findObject(args[0]);
+    }
+    o25::drain(true);
+  Object* entry=findObject(args[0]);
     if(__builtin_expect(!entry||static_cast<uint32_t>(entry->kind)!=kind,0)){
         NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","Invalid D3D9 COM call object=%08x token=%08x kind=%u method=%u actualKind=%u",args[0],token,kind,method,
             entry?static_cast<uint32_t>(entry->kind):0);

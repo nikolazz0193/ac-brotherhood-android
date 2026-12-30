@@ -606,40 +606,45 @@ static void shim_SetCriticalSectionSpinCount(void) { RET(0, 2); }
 static uint32_t g_cs_gen;   /* bumped (under the sync mutex) by every final Leave */
 static void cs_enter(uint32_t cs) {
     uint32_t me = tm_thread_id();
+    int rel = tm_machine_held();
+    if (rel) tm_machine_unlock();
+    tm_sync_lock();
     uint32_t owner = rd32(cs + 12);
-    if (owner == me) { wr32(cs + 8, rd32(cs + 8) + 1); return; }
+    if (owner == me) { wr32(cs + 8, rd32(cs + 8) + 1); tm_sync_unlock(); if (rel) tm_machine_lock(); return; }
     while (rd32(cs + 12)) {
         /* Read the generation before giving up the machine, so a Leave that
          * runs in between is never missed (the sync mutex is held until the
          * condition wait releases it). */
         const void *key = G2H(cs);
-        tm_sync_lock();
         uint32_t gen = g_cs_gen;
         wr32(cs + 16, rd32(cs + 16) + 1);          /* waiter count: Leave only signals a contended section */
-        tm_machine_unlock();
         uint64_t start = tm_now_ns();
         while (g_cs_gen == gen) if (!tm_sync_wait_keys(&key, 1, 50, start)) break;
-        tm_sync_unlock();
-        tm_machine_lock();
         wr32(cs + 16, rd32(cs + 16) - 1);
     }
     wr32(cs + 12, me);
     wr32(cs + 8, 1);
     wr32(cs + 4, 0);
+    tm_sync_unlock();
+    if (rel) tm_machine_lock();
 }
 static void shim_EnterCriticalSection(void) { cs_enter(ARG(0)); RET(0, 1); }
 static void shim_TryEnterCriticalSection(void) {
-    uint32_t cs = ARG(0), me = tm_thread_id(), owner = rd32(cs + 12);
-    if (owner == me) { wr32(cs + 8, rd32(cs + 8) + 1); RET(1, 1); }
-    if (owner) RET(0, 1);
+    uint32_t cs = ARG(0), me = tm_thread_id();
+    tm_sync_lock();
+    uint32_t owner = rd32(cs + 12);
+    if (owner == me) { wr32(cs + 8, rd32(cs + 8) + 1); tm_sync_unlock(); RET(1, 1); }
+    if (owner) { tm_sync_unlock(); RET(0, 1); }
     wr32(cs + 12, me); wr32(cs + 8, 1); wr32(cs + 4, 0);
+    tm_sync_unlock();
     RET(1, 1);
 }
 static void shim_LeaveCriticalSection(void) {
     uint32_t cs = ARG(0);
+    tm_sync_lock();
     if (rd32(cs + 12) != tm_thread_id()) {
         TM_WARN("LeaveCriticalSection %08X not owned (owner %u) from %08X", cs, rd32(cs + 12), g_cur_func);
-        RET(0, 1);
+        tm_sync_unlock(); RET(0, 1);
     }
     uint32_t r = rd32(cs + 8) - 1;
     wr32(cs + 8, r);
@@ -649,9 +654,9 @@ static void shim_LeaveCriticalSection(void) {
          * hold the machine, so an uncontended Leave (nearly all of them, thousands
          * per frame) takes no lock and wakes nobody. */
         extern int tm_sync_legacy;
-        if (rd32(cs + 16) || tm_sync_legacy > 0) { tm_sync_lock(); g_cs_gen++; tm_sync_wake(G2H(cs)); tm_sync_unlock(); }
+        if (rd32(cs + 16) || tm_sync_legacy > 0) {  g_cs_gen++; tm_sync_wake(G2H(cs));  }
     }
-    RET(0, 1);
+    tm_sync_unlock(); RET(0, 1);
 }
 
 /* Condition variables (CONDITION_VARIABLE is one pointer) */
