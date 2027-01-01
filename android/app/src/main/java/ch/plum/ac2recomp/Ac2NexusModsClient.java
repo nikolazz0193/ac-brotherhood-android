@@ -29,7 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pure-Java Nexus Mods API v1 + HTTPS archive download client for Assassin's Creed II.
+ * Pure-Java Nexus Mods API v1 + HTTPS archive download client for Assassin's Creed: Brotherhood.
  * Ported from the established Skyrim SE64 Android Mod Manager.
  *
  * <p>Supports:
@@ -221,7 +221,7 @@ final class Ac2NexusModsClient {
                 de ? "Beliebter AC2-Patch f\u00FCr Controller-Verbesserungen, Draw Distance & Qualit\u00E4tsfixes (f\u00FCr Parkour Mod #132 ist bereits eine integrierte Bridge aktiv)."
                    : "Popular AC2 patch for controller, draw distance & QoL fixes (Parkour Mod #132 already has a built-in bridge in AC2 Recomp).",
                 "Sergeanur", "", "", 0, de ? "Basis-Patch" : "Utility"));
-        out.add(new ModCard(19, "Assassin's Creed II Overhaul Mod",
+        out.add(new ModCard(19, "Assassin's Creed: Brotherhood Overhaul Mod",
                 de ? "Visuelles Overhaul & verbesserte Texturen f\u00FCr Florenz, Venedig und die Toskana."
                    : "Visual overhaul and enhanced textures across Florence, Venice and Tuscany.",
                 "Community", "", "", 0, de ? "Grafik" : "Visuals"));

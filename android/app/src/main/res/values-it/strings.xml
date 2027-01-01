@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_subtitle">"Assassin\'s Creed II (PC) · Android · ricompilazione statica"</string>
-    <string name="app_subtitle_lazy">"Assassin\'s Creed II (PC) · Android · Lazy JIT"</string>
+    <string name="app_subtitle">"Assassin\'s Creed: Brotherhood (PC) · Android · ricompilazione statica"</string>
+    <string name="app_subtitle_lazy">"Assassin\'s Creed: Brotherhood (PC) · Android · Lazy JIT"</string>
     <string name="btn_clear_jit">"SVUOTA CACHE JIT"</string>
     <string name="btn_clear_jit_size">"SVUOTA CACHE JIT (%1$s)"</string>
     <string name="btn_copy_log">"COPIA LOG (100 RIGHE)"</string>
@@ -27,7 +27,7 @@
     <string name="btn_quit">"ESCI"</string>
     <string name="btn_cancel">"ANNULLA"</string>
     <string name="btn_back">"INDIETRO"</string>
-    <string name="import_info">"Seleziona la cartella della tua installazione PC di Assassin\'s Creed II (PC Steam; la cartella con AssassinsCreedIIGame.exe e i file DataPC*.forge) o un file ZIP di quella cartella. Vengono copiati solo i file necessari (circa 5,8 GB)."</string>
+    <string name="import_info">"Seleziona la cartella della tua installazione PC di Assassin\'s Creed: Brotherhood (PC Steam; la cartella con ACBSP.exe e i file DataPC*.forge) o un file ZIP di quella cartella. Vengono copiati solo i file necessari (circa 5,8 GB)."</string>
     <string name="btn_pick_folder">"SCEGLI CARTELLA"</string>
     <string name="btn_pick_zip">"SCEGLI FILE ZIP"</string>
     <string name="setting_line">"%1$s:  %2$s"</string>
@@ -56,18 +56,18 @@
     <string name="set_log">"Log all\'avvio"</string>
     <string name="set_log_vals">"disattivato|mostra"</string>
     <string name="settings_note">"La lingua imposta la schermata iniziale, i testi e i sottotitoli del gioco. Il doppiaggio usa quello della tua installazione (DE/EN/IT). Grafica, audio e comandi si regolano nel gioco (Menu principale → Opzioni)."</string>
-    <string name="need_game">"Per giocare serve la tua versione PC di Assassin\'s Creed II (PC Steam). L\'app non contiene dati di gioco: importa la cartella una volta, poi il gioco si avvia direttamente da qui."</string>
+    <string name="need_game">"Per giocare serve la tua versione PC di Assassin\'s Creed: Brotherhood (PC Steam). L\'app non contiene dati di gioco: importa la cartella una volta, poi il gioco si avvia direttamente da qui."</string>
     <string name="checking">"Verifica …"</string>
     <string name="ready_detail">"Versione PC (Steam) · %1$.1f GB"</string>
-    <string name="exe_wrong">"AssassinsCreedIIGame.exe non è la versione attesa. Importa di nuovo."</string>
+    <string name="exe_wrong">"ACBSP.exe non è la versione attesa. Importa di nuovo."</string>
     <string name="data_present">"Dati di gioco presenti."</string>
     <string name="no_picker">"Nessun selettore file disponibile: %1$s"</string>
-    <string name="imp_no_exe_dir">"Nessun AssassinsCreedIIGame.exe in questa cartella. Scegli la cartella della tua installazione di Assassin\'s Creed II."</string>
-    <string name="imp_no_exe_zip">"Nessun AssassinsCreedIIGame.exe in questo file ZIP."</string>
+    <string name="imp_no_exe_dir">"Nessun ACBSP.exe in questa cartella. Scegli la cartella della tua installazione di Assassin\'s Creed: Brotherhood."</string>
+    <string name="imp_no_exe_zip">"Nessun ACBSP.exe in questo file ZIP."</string>
     <string name="imp_no_space">"Spazio libero insufficiente: servono circa %1$.1f GB, %2$.1f GB liberi."</string>
     <string name="imp_cancelled">"Importazione annullata."</string>
     <string name="imp_failed">"Importazione non riuscita: %1$s"</string>
-    <string name="imp_wrong_exe">"Questo AssassinsCreedIIGame.exe non corrisponde a questo port (attesa: versione PC Steam, SHA-256 %1$s…, trovato %2$s…)."</string>
+    <string name="imp_wrong_exe">"Questo ACBSP.exe non corrisponde a questo port (attesa: versione PC Steam, SHA-256 %1$s…, trovato %2$s…)."</string>
     <string name="imp_incomplete">"Incompleto: manca DataPC.forge."</string>
     <string name="imp_done">"Dati importati: %1$d file, %2$.1f GB."</string>
     <string name="touch_high">"ALTO"</string>

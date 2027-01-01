@@ -45,7 +45,7 @@ final class GameImporter {
         if (l.contains("..")) return false;
         if (l.startsWith("resources/") || l.startsWith("videos/") || l.startsWith("sounddata/")) return !l.endsWith("/");
         if (l.contains("/")) return false;
-        return l.equals("assassinscreediigame.exe") || l.endsWith(".forge") || l.endsWith(".map") || l.endsWith(".lang") || l.endsWith(".dll");
+        return l.equals("acbsp.exe") || l.endsWith(".forge") || l.endsWith(".map") || l.endsWith(".lang") || l.endsWith(".dll");
     }
 
     static boolean installed(File dir) {
@@ -136,7 +136,7 @@ final class GameImporter {
         String best = null;
         for (Doc d : all) {
             String l = d.rel.toLowerCase(Locale.ROOT);
-            if (l.equals("assassinscreediigame.exe") || l.endsWith("/assassinscreediigame.exe")) {
+            if (l.equals("acbsp.exe") || l.endsWith("/acbsp.exe")) {
                 String p = d.rel.substring(0, d.rel.length() - "ACBSP.exe".length());
                 if (best == null || p.length() < best.length()) best = p;
             }

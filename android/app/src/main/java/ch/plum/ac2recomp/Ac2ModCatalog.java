@@ -36,7 +36,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Persistent Vortex-style Mod Catalog, Profile Store, Conflict Analyzer, and Deployer
- * for Assassin's Creed II Recomp (Lazy JIT).
+ * for Assassin's Creed: Brotherhood Recomp (Lazy JIT).
  *
  * <p>Storage layout under {@code <userDir>/mods/}:
  * <ul>
