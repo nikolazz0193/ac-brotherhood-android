@@ -662,6 +662,8 @@ static const tm_shim_def orbit_shims[] = {
 #undef O
 };
 
+#include "acb_shims.inc"
 void ac2_orbit_register(void) {
+    acb_shims_register();
     tm_register_shims(orbit_shims, sizeof orbit_shims / sizeof orbit_shims[0]);
 }

@@ -47,19 +47,25 @@ def cmd_catalog(exe, seeds_path, out):
     funcs = dis.find_functions(info.code_start, info.code_end, iat, seeds=seeds,
                                release_operands=True)
     print(f"[*] {len(funcs)} functions in {time.time() - t:.0f}s")
-    doc = {"exe": os.path.basename(exe), "image_base": info.image_base,
-           "code_start": info.code_start, "code_end": info.code_end,
-           "functions": []}
-    for f in sorted(funcs.values(), key=lambda f: f.address):
-        doc["functions"].append({
-            "address": f.address, "end": f.end, "size": f.size,
-            "entry_kind": f.entry_kind, "is_thunk": f.is_thunk,
-            "jump_targets": sorted(f.jump_targets),
-            "calls_to": sorted(f.calls_to),
-            "blocks": [[b.start, b.end, sorted(set(b.successors)), int(b.is_exit)]
-                       for b in sorted(f.blocks.values(), key=lambda b: b.start)],
-        })
-    json.dump(doc, open(out, "w"))
+    import gc
+    del dis, data
+    gc.collect()
+    addrs = sorted(funcs)
+    with open(out, "w") as fp:
+        fp.write(f'{{"exe":{json.dumps(os.path.basename(exe))},"image_base":{info.image_base},"code_start":{info.code_start},"code_end":{info.code_end},"functions":[')
+        for idx, a in enumerate(addrs):
+            f = funcs.pop(a)
+            if idx: fp.write(",")
+            rec = {
+                "address": f.address, "end": f.end, "size": f.size,
+                "entry_kind": f.entry_kind, "is_thunk": f.is_thunk,
+                "jump_targets": sorted(f.jump_targets),
+                "calls_to": sorted(f.calls_to),
+                "blocks": [[b.start, b.end, sorted(set(b.successors)), int(b.is_exit)]
+                           for b in sorted(f.blocks.values(), key=lambda b: b.start)],
+            }
+            fp.write(json.dumps(rec, separators=(",", ":")))
+        fp.write("]}")
     print(f"[*] wrote {out}")
 
 

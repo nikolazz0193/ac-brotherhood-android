@@ -109,9 +109,8 @@ static const char *ct_names[] = {
 };
 
 /* D3DXGetShaderConstantTable(const DWORD *function, ID3DXConstantTable **out) */
-static void shim_D3DXGetShaderConstantTable(void) {
-    uint32_t fn = ARG(0), out = ARG(1);
-    if (!fn || !out) RET(D3DERR_INVALIDCALL, 2);
+static void ac_d3dx9_ctab_impl(uint32_t fn, uint32_t out, uint32_t nargs) {
+    if (!fn || !out) RET(D3DERR_INVALIDCALL, nargs);
     wr32(out, 0);
     /* walk tokens: version, then comment blocks (0xFFFE | len<<16) until the end token */
     uint32_t p = fn + 4, ctab = 0, csize = 0;
@@ -127,10 +126,10 @@ static void shim_D3DXGetShaderConstantTable(void) {
         p += 4;   /* instruction tokens: the comment, when present, precedes them */
         if ((tok & 0xFFFF0000u) != 0xFFFE0000u && guard > 4) break;
     }
-    if (!ctab || csize < 28) RET(D3DXERR_INVALIDDATA, 2);
+    if (!ctab || csize < 28) RET(D3DXERR_INVALIDDATA, nargs);
     /* D3DXSHADER_CONSTANTTABLE: Size, Creator, Version, Constants, ConstantInfo, Flags, Target */
     uint32_t creator = rd32(ctab + 4), version = rd32(ctab + 8), n = rd32(ctab + 12), info = rd32(ctab + 16);
-    if (n > 4096 || info + 20u * n > csize) RET(D3DXERR_INVALIDDATA, 2);
+    if (n > 4096 || info + 20u * n > csize) RET(D3DXERR_INVALIDDATA, nargs);
     uint32_t block = tm_galloc(csize + 48u * n + 16);
     memcpy(G2H(block), G2H(ctab), csize);
     ctable *t = calloc(1, sizeof *t);
@@ -153,11 +152,14 @@ static void shim_D3DXGetShaderConstantTable(void) {
         wr32(d + 44, def ? block + def : 0);
     }
     wr32(out, tm_com_new(&c_ct, t));
-    RET(D3D_OK, 2);
+    RET(D3D_OK, nargs);
 }
 
 /* D3DXCheckTextureRequirements(device, UINT *w, UINT *h, UINT *levels, usage, D3DFORMAT *fmt, pool):
  * every size and the common formats are supported by the Vulkan backend; clamp the mip count. */
+static void shim_D3DXGetShaderConstantTable(void) { ac_d3dx9_ctab_impl(ARG(0), ARG(1), 2); }
+static void shim_D3DXGetShaderConstantTableEx(void) { ac_d3dx9_ctab_impl(ARG(0), ARG(2), 3); }
+
 static void shim_D3DXCheckTextureRequirements(void) {
     uint32_t pw = ARG(1), ph = ARG(2), pl = ARG(3);
     uint32_t w = pw ? rd32(pw) : 256, h = ph ? rd32(ph) : 256;
@@ -176,6 +178,7 @@ static void shim_D3DXCheckTextureRequirements(void) {
 static const tm_shim_def d3dx_shims[] = {
     TM_SHIM("d3dx9_36.dll", D3DXGetShaderConstantTable), TM_SHIM("d3dx9_36.dll", D3DXCheckTextureRequirements),
     TM_SHIM("d3dx9_42.dll", D3DXGetShaderConstantTable), TM_SHIM("d3dx9_42.dll", D3DXCheckTextureRequirements),
+    TM_SHIM("d3dx9_43.dll", D3DXGetShaderConstantTable), TM_SHIM("d3dx9_43.dll", D3DXGetShaderConstantTableEx), TM_SHIM("d3dx9_43.dll", D3DXCheckTextureRequirements),
 };
 void ac_d3dx9_register(void) {
     c_ct = (tm_com_class){ "ID3DXConstantTable", (int)(sizeof ct_methods / sizeof ct_methods[0]), ct_methods, ct_names, 0x43544142, 0, 0 };
