@@ -754,7 +754,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } catch (Exception ignored) { }
         String drvMode = Launcher.get(prefs, "driver");
         VulkanDriverManager.DriverInfo custom = driverManager != null ? driverManager.getInstalled() : null;
-        hdr.append("=== AC2 Recomp Diagnostics ===\n");
+        hdr.append("=== ACB Recomp Diagnostics ===\n");
         hdr.append("App: v").append(ver).append(" (code ").append(vcode).append(", ")
                 .append(nativeIsLazyJit() ? "Lazy JIT" : "AOT").append(")\n");
         hdr.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
