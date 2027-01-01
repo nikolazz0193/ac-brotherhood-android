@@ -54,6 +54,32 @@ static void on_signal(int sig, siginfo_t *si, void *uc) {
         snprintf(msg, sizeof msg, "signal %d at guest address %08X in guest function %08X", sig, (unsigned)(a - b), fn);
     else
         snprintf(msg, sizeof msg, "signal %d at host address %p in guest function %08X", sig, si->si_addr, fn);
+#if defined(__aarch64__)
+    if (uc) { /* acb_bt_title */
+        ucontext_t *uctx = (ucontext_t *)uc;
+        uintptr_t sp = (uintptr_t)uctx->uc_mcontext.sp;
+        uintptr_t fp = (uintptr_t)uctx->uc_mcontext.regs[29];
+        uintptr_t ad[6]; int na = 0;
+        ad[na++] = (uintptr_t)uctx->uc_mcontext.pc;
+        ad[na++] = (uintptr_t)uctx->uc_mcontext.regs[30];
+        for (int k = 0; k < 4 && fp >= sp && fp - sp < 0x400000 && !(fp & 7); k++) {
+            uintptr_t nx = ((uintptr_t *)fp)[0], rt = ((uintptr_t *)fp)[1];
+            if (!rt) break;
+            ad[na++] = rt;
+            if (nx <= fp || nx - fp > 0x100000) break;
+            fp = nx;
+        }
+        size_t pos = strlen(msg);
+        pos += (size_t)snprintf(msg + pos, sizeof msg - pos, " | BT:");
+        for (int i = 0; i < na && pos + 20 < sizeof msg; i++) {
+            Dl_info di;
+            if (dladdr((void *)ad[i], &di) && di.dli_fbase)
+                pos += (size_t)snprintf(msg + pos, sizeof msg - pos, " %d:%lX", i, (unsigned long)(ad[i] - (uintptr_t)di.dli_fbase));
+            else
+                pos += (size_t)snprintf(msg + pos, sizeof msg - pos, " %d:?%lX", i, (unsigned long)ad[i]);
+        }
+    }
+#endif
     status_sink(msg);
     TM_ERR("CRASH: %s", msg);
 #if defined(__aarch64__)
