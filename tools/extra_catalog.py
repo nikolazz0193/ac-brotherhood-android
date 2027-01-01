@@ -16,7 +16,17 @@ from disasm32 import Disassembler
 exe, main_p, list_p, out_p = sys.argv[1:5]
 info = analyze_pe(exe); iat = build_iat_map(info)
 dis = Disassembler(open(exe, "rb").read(), info.image_base, info.sections)
-have = {f["address"] for f in json.load(open(main_p))["functions"]}
+def _load_have(path):
+    import re as _re
+    rx = _re.compile(rb'"address"\s*:\s*(\d+)\s*,\s*"end"\s*:')
+    out, tail = set(), b""
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            buf = tail + chunk
+            for m in rx.finditer(buf): out.add(int(m.group(1)))
+            tail = buf[-64:]
+    return out
+have = _load_have(main_p)
 want = []
 for line in open(list_p):
     line = line.split("#", 1)[0].strip()
