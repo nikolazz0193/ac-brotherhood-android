@@ -1,3 +1,4 @@
+#include <sys/mman.h>
 #include <dlfcn.h>
 #include <ucontext.h>
 /* JNI host for the lifted game: runs tm_run on a big-stack thread, mirrors
@@ -51,9 +52,33 @@ static void status_sink(const char *line) {
     pthread_mutex_unlock(&g_mu);
 }
 
+static volatile uintptr_t g_wp_page = 0;
+static volatile int g_wp_done = 0;
+void acb_wp_check(void) {
+    if (g_wp_done || g_wp_page || !g_mem_base) return;
+    uint32_t ib = *(volatile uint32_t *)((uintptr_t)g_mem_base + 0x06B7EC44u);
+    if (ib >= 0x10000u) {
+        uintptr_t pg = ((uintptr_t)g_mem_base + 0x06B7EC44u) & ~(uintptr_t)4095;
+        if (mprotect((void *)pg, 4096, PROT_READ) == 0) {
+            g_wp_page = pg;
+            TM_ERR("[WP] armed page=0x%lX ib=0x%08X", (unsigned long)pg, ib);
+        }
+    }
+}
 static void on_signal(int sig, siginfo_t *si, void *uc) {
     (void)uc;
     uintptr_t a = (uintptr_t)si->si_addr, b = (uintptr_t)g_mem_base;
+    if (sig == SIGSEGV && g_wp_page && a >= g_wp_page && a < g_wp_page + 4096 && si->si_code == SEGV_ACCERR) {
+        uintptr_t off = (b && a >= b) ? (a - b) : 0;
+        uint32_t ibv = b ? *(volatile uint32_t *)(b + 0x06B7EC44u) : 0;
+        TM_ERR("[WP] WRITE off=0x%08lX ib=0x%08X", (unsigned long)off, ibv);
+        if (off < 0x06B7EC40u || off >= 0x06B7EC48u) {
+            mprotect((void *)g_wp_page, 4096, PROT_READ | PROT_WRITE);
+            g_wp_page = 0;
+            g_wp_done = 1;
+            return;
+        }
+    }
     char msg[256];
     uint32_t fn = tm_cpu_bound() ? g_cur_func : 0;      /* host-only threads have no guest state */
     if (a >= b && a < b + 0x100000000ull)

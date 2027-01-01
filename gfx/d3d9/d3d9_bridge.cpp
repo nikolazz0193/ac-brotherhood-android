@@ -1,3 +1,4 @@
+extern "C" void acb_wp_check(void);
 #include <exception>
 /* D3D9 guest COM bridge over DXVK native.
  * Adapted from nfsu2-recompiled (https://github.com/codepdbh/nfsu2-recompiled, MIT License,
@@ -498,9 +499,10 @@ static thread_local uint32_t g_lastKind=0,g_lastMethod=0;
 struct AcbTermHook{AcbTermHook(){std::set_terminate([](){auto ep=std::current_exception();if(ep){try{std::rethrow_exception(ep);}catch(const std::exception& e){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT: %s (lastD3D kind=%u m=%u)",e.what(),g_lastKind,g_lastMethod);}catch(...){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT non-std (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);}}else NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","terminate no-exc (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);std::abort();});}} g_acbTermHook;
 bool deviceResetPending=false;
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
+    acb_wp_check();
     std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};
   while(__builtin_expect(o25::g_draining.load(std::memory_order_acquire),0)){bool r=tm_machine_held();if(r)tm_machine_unlock();std::this_thread::yield();if(r)tm_machine_lock();}
-    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;g_lastKind=kind;g_lastMethod=method;
+    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;g_lastKind=kind;g_lastMethod=method;{if(fastDev){static uint32_t pib=0xDEADBEEFu;const uint32_t* ibp=static_cast<const uint32_t*>(pointer(0x06B7EC44u));const uint32_t* vbp=static_cast<const uint32_t*>(pointer(0x06B7EC40u));if(ibp&&*ibp!=pib){static int wn=0;if(wn++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"WATCH","IB 06B7EC44: %08X -> %08X vb=%08X (k=%u m=%u)",pib,*ibp,vbp?*vbp:0,kind,method);pib=*ibp;}}}
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
