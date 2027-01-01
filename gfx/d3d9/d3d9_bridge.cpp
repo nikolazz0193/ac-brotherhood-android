@@ -318,7 +318,7 @@ template<class T>bool kindMatches(Kind kind){
 template<class T>T* nativeObject(uint32_t address){
     if(!address)return nullptr;if((address&3u)||objects.find(address)==objects.end()){static int bn=0;if(bn<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad guest D3D9 obj 0x%08X",address);++bn;return nullptr;}Object* entry=findObject(address);if(!entry)throw std::runtime_error("Invalid D3D9 resource handle");
     if(kindMatches<T>(entry->kind))return static_cast<T*>(entry->native);
-    auto native=dynamic_cast<T*>(entry->native);if(!native)throw std::runtime_error("D3D9 resource interface mismatch");return native;
+    auto native=dynamic_cast<T*>(entry->native);if(!native){static int mm=0;if(mm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","mismatch obj=0x%08X kind=%u",address,static_cast<uint32_t>(entry->kind));return nullptr;}return native;
 }
 uint32_t wrapTexture(IDirect3DBaseTexture9* texture){if(!texture)return 0;switch(texture->GetType()){case D3DRTYPE_TEXTURE:return wrap(texture,Kind::Texture);case D3DRTYPE_CUBETEXTURE:return wrap(texture,Kind::Cube);case D3DRTYPE_VOLUMETEXTURE:return wrap(texture,Kind::VolumeTexture);default:throw std::runtime_error("Unknown D3D9 base texture type");}}
 void retireGuestObject(uint32_t address){
