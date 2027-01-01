@@ -39,6 +39,11 @@ static void log_sink(int level, const char *line) {
     if (g_logfile) { fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line); fflush(g_logfile); }
     pthread_mutex_unlock(&g_mu);
 }
+void acb_warn_2d10(uint32_t esi, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4) {
+    static int n = 0;
+    if (n < 6) TM_WARN("2D10 NULL arg1! esi=%08X a1=%08X a2=%u a3=%u a4=%08X", esi, a1, a2, a3, a4);
+    n++;
+}
 static void status_sink(const char *line) {
     pthread_mutex_lock(&g_mu);
     snprintf(g_status, sizeof g_status, "%s", line);
