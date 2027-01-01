@@ -511,10 +511,9 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         if (o25::enabled()) {
       switch(method){
         case 16:o25::g_vpValid=false;break;
-                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 dev=0x%08X idx=0x%08X surf=0x%08X objs=%zu",args[0],args[1],args[2],objects.size());return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
+                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 dev=0x%08X idx=0x%08X surf=0x%08X objs=%zu",args[0],args[1],args[2],objects.size());{static int b37=0;if(!b37++)acb_bt("M37");}return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
                     case 39:{*argumentCount=2;auto* s=nativeObject<IDirect3DSurface9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=39 a=0x%08X",args[1]);return 0;}o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
                     case 41:*argumentCount=1;o25::push(device,41,0,0,0,0,0,0,0);return 0;
-        { static int b37=0; if (!b37++) acb_bt("M37"); }
                     case 42:*argumentCount=1;o25::push(device,42,0,0,0,0,0,0,0);return 0;
                     case 43:{*argumentCount=7;uint32_t cnt=args[1];const void* pr=(cnt&&args[2])?pointer(args[2]):nullptr;if(cnt==0||(pr&&cnt<=16u)){o25::push(device,43,0,cnt,args[3],args[4],args[5],args[6],0,pr,pr?(cnt*4u):0u);return 0;}break;}
                     case 44:{*argumentCount=3;const void* pm=args[2]?pointer(args[2]):nullptr;if(pm){o25::push(device,44,0,args[1],0,0,0,0,0,pm,16u);return 0;}break;}

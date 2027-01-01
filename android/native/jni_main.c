@@ -62,12 +62,23 @@ static _Unwind_Reason_Code _acb_bt_cb(struct _Unwind_Context *c, void *a) {
     return s->n < 12 ? _URC_NO_REASON : _URC_END_OF_STACK;
 }
 void acb_bt(const char *tag) {
-    struct _acb_bt_s s; s.n = 0;
-    _Unwind_Backtrace(_acb_bt_cb, &s);
-    for (int i = 1; i < s.n; i++) {
-        uintptr_t pa = s.pc[i] & 0x7FFFFFFFFFULL;
-        Dl_info di;
-        if (dladdr((void *)pa, &di) && di.dli_fbase) {
+    uintptr_t fp = (uintptr_t)__builtin_frame_address(0);
+    uintptr_t ad[12]; int na = 0;
+    ad[na++] = (uintptr_t)__builtin_return_address(0);
+    for (int k = 0; k < 10 && fp && !(fp & 7); k++) {
+        uintptr_t nx = ((uintptr_t *)fp)[0];
+        uintptr_t rt = ((uintptr_t *)fp)[1];
+        if (!rt) break;
+        ad[na++] = rt;
+        if (nx <= fp || nx - fp > 0x100000) break;
+        fp = nx;
+    }
+    TM_ERR("  [%s] bt frames=%d", tag, na);
+    for (int i = 0; i < na; i++) {
+        uintptr_t pa = ad[i]; Dl_info di;
+        int ok = dladdr((void *)pa, &di) && di.dli_fbase;
+        if (!ok) { pa = ad[i] & 0x7FFFFFFFFFULL; ok = dladdr((void *)pa, &di) && di.dli_fbase; }
+        if (ok) {
             const char *fn = di.dli_fname ? strrchr(di.dli_fname, '/') : 0;
             fn = fn ? fn + 1 : (di.dli_fname ? di.dli_fname : "?");
             TM_ERR("  [%s] BT#%d %s+0x%lX %s", tag, i, fn, (unsigned long)(pa - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
