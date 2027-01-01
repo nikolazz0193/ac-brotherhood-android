@@ -29,6 +29,8 @@ static char g_status[512] = "";
 #define TAIL_LINES 60
 static char g_tail[TAIL_LINES][256];
 static int g_tail_n;
+static char g_inp[80][256];
+static int g_inp_n;
 static char g_paths[4][1024];
 static FILE *g_logfile;
 
@@ -38,6 +40,7 @@ static void log_sink(int level, const char *line) {
     pthread_mutex_lock(&g_mu);
     snprintf(g_tail[g_tail_n % TAIL_LINES], 256, "%s", line);
     g_tail_n++;
+    if (g_inp_n < 80 && (strstr(line, "DirectInput") || strstr(line, "XInput") || strstr(line, "input:"))) snprintf(g_inp[g_inp_n++], 256, "%s", line);
     if (g_logfile) { fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line); fflush(g_logfile); }
     pthread_mutex_unlock(&g_mu);
 }
@@ -436,9 +439,10 @@ JNIEXPORT jstring JNICALL Java_ch_plum_ac2recomp_MainActivity_nativeStatus(JNIEn
 
 JNIEXPORT jstring JNICALL Java_ch_plum_ac2recomp_MainActivity_nativeLogTail(JNIEnv *env, jclass c) {
     (void)c;
-    static char buf[TAIL_LINES * 258];
+    static char buf[(TAIL_LINES + 82) * 258];
     pthread_mutex_lock(&g_mu);
     size_t k = 0;
+    for (int i = 0; i < g_inp_n; i++) k += (size_t)snprintf(buf + k, sizeof buf - k, "INP %s\n", g_inp[i]);
     int start = g_tail_n > TAIL_LINES ? g_tail_n - TAIL_LINES : 0;
     for (int i = start; i < g_tail_n; i++) k += (size_t)snprintf(buf + k, sizeof buf - k, "%s\n", g_tail[i % TAIL_LINES]);
     buf[k] = 0;
