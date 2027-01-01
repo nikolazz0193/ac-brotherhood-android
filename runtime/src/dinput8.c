@@ -347,11 +347,11 @@ static void shim_DirectInput8Create(void) {
  * answers ERROR_DEVICE_NOT_CONNECTED (1167). */
 static void shim_XInputGetState(void) {
     /* (dwUserIndex, XINPUT_STATE*) */
-    { static uint32_t n; if (n++ < 4 || (n & 0x3FFF) == 0) TM_INFO("XInputGetState(%u) call %u from %08X", ARG(0), n, g_cur_func); }
+    { static uint32_t n; if (n++ < 4 || (n & 0xFF) == 0) TM_INFO("XInputGetState(%u) call %u from %08X", ARG(0), n, g_cur_func); }
     if (ARG(1)) memset(G2H(ARG(1)), 0, 16);
     if (ARG(0) < 4 && ARG(1) && tm_input_pad_get_slot((int)ARG(0), G2H(ARG(1)))) {
         static int n;
-        if (rd16(ARG(1) + 4) && n < 12) { n++; TM_INFO("XInputGetState(%u): packet %u buttons %04X (from %08X)", ARG(0), rd32(ARG(1)), rd16(ARG(1) + 4), g_cur_func); }
+        if (rd16(ARG(1) + 4) && n < 300) { n++; TM_INFO("XInputGetState(%u): packet %u buttons %04X (from %08X)", ARG(0), rd32(ARG(1)), rd16(ARG(1) + 4), g_cur_func); }
         RET(0, 2);
     }
     RET(1167, 2);
