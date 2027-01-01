@@ -778,6 +778,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 }
             } catch (Exception ignored) { }
         }
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+            String line; int n = 0;
+            while (n < 80 && (line = br.readLine()) != null) {
+                if (line.contains("DirectInput") || line.contains("XInput") || line.contains("input:")) {
+                    hdr.append("INP ").append(line).append('\n'); n++;
+                }
+            }
+            hdr.append("INP total: ").append(n).append('\n');
+        } catch (Exception ignored) { }
         return hdr.toString();
     }
 
