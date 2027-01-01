@@ -119,7 +119,7 @@ endif()
 # -fsigned-char: plain char is unsigned on arm64 but signed on the x86 hosts the runtime is developed on.
 target_compile_options(acrecomp PRIVATE -O2 -march=armv8-a -moutline-atomics -fno-stack-protector -g -Wall -Wno-unused-parameter -Wno-missing-field-initializers -fno-strict-aliasing -fsigned-char)
 target_link_libraries(acrecomp PRIVATE ac_d3d9 ac_dxvk9 vulkan aaudio log android m)
-target_link_options(acrecomp PRIVATE "-flto=thin" "-Wl,--thinlto-jobs=12" "-Wl,--lto-O2" "-Wl,-z,max-page-size=16384")
+target_link_options(acrecomp PRIVATE "-flto=thin" "-Wl,--thinlto-jobs=12" "-Wl,--lto-O0" "-Wl,-z,max-page-size=16384")
 if(EXISTS ${AC_ROOT}/config/hot_order.txt)
   target_link_options(acrecomp PRIVATE "-Wl,--symbol-ordering-file=${AC_ROOT}/config/hot_order.txt" "-Wl,--no-warn-symbol-ordering")
 endif()
