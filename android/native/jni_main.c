@@ -351,7 +351,7 @@ JNIEXPORT void JNICALL Java_ch_plum_ac2recomp_MainActivity_nativeStart(JNIEnv *e
     if (getenv("TM_TRACE")) tm_log_level = TM_LOG_TRACE;
     struct sigaction sa; memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = on_signal; sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-    sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGILL, &sa, NULL); sigaction(SIGFPE, &sa, NULL);
+    sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGILL, &sa, NULL); sigaction(SIGFPE, &sa, NULL); sigaction(SIGABRT, &sa, NULL);
     pthread_attr_t a; pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, 256u << 20);
     pthread_t t; pthread_create(&t, &a, boot, NULL);

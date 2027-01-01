@@ -504,8 +504,8 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         if (o25::enabled()) {
       switch(method){
         case 16:o25::g_vpValid=false;break;
-                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s)return 0;o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
-                    case 39:*argumentCount=2;o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DSurface9>(args[1])),0,0,0,0,0,0);return 0;
+                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 a=0x%08X",args[2]);return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
+                    case 39:{*argumentCount=2;auto* s=nativeObject<IDirect3DSurface9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=39 a=0x%08X",args[1]);return 0;}o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
                     case 41:*argumentCount=1;o25::push(device,41,0,0,0,0,0,0,0);return 0;
                     case 42:*argumentCount=1;o25::push(device,42,0,0,0,0,0,0,0);return 0;
                     case 43:{*argumentCount=7;uint32_t cnt=args[1];const void* pr=(cnt&&args[2])?pointer(args[2]):nullptr;if(cnt==0||(pr&&cnt<=16u)){o25::push(device,43,0,cnt,args[3],args[4],args[5],args[6],0,pr,pr?(cnt*4u):0u);return 0;}break;}
@@ -514,7 +514,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         case 47:{*argumentCount=2;const void* vp=pointer(args[1]);if(vp){uint32_t a[6];std::memcpy(a,vp,24);std::memcpy(&o25::g_vp,vp,24);o25::g_vpValid=true;o25::push(device,47,0,a[0],a[1],a[2],a[3],a[4],a[5]);return 0;}break;}
         case 48:{*argumentCount=2;if(o25::g_vpValid&&args[1]){std::memcpy(pointer(args[1]),&o25::g_vp,24);return 0;}break;}
         case 57:*argumentCount=3;o25::push(device,57,0,args[1],args[2],0,0,0,0);return 0;
-        case 65:*argumentCount=3;o25::push(device,65,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DBaseTexture9>(args[2])),args[1],0,0,0,0,0);return 0;
+        case 65:{*argumentCount=3;auto* s=nativeObject<IDirect3DBaseTexture9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=65 a=0x%08X",args[2]);return 0;}o25::push(device,65,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
         case 67:*argumentCount=4;o25::push(device,67,0,args[1],args[2],args[3],0,0,0);return 0;
         case 69:*argumentCount=4;o25::push(device,69,0,args[1],args[2],args[3],0,0,0);return 0;
         case 81:*argumentCount=4;o25::push(device,81,0,args[1],args[2],args[3],0,0,0);return 0;
@@ -525,15 +525,15 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
           o25::push(device,82,0,args[1],args[2],args[3],args[4],args[5],args[6]);
           return 0;
         }
-        case 87:*argumentCount=2;o25::push(device,87,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexDeclaration9>(args[1])),0,0,0,0,0,0);return 0;
-        case 92:*argumentCount=2;o25::push(device,92,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexShader9>(args[1])),0,0,0,0,0,0);return 0;
+        case 87:{*argumentCount=2;auto* s=nativeObject<IDirect3DVertexDeclaration9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=87 a=0x%08X",args[1]);return 0;}o25::push(device,87,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
+        case 92:{*argumentCount=2;auto* s=nativeObject<IDirect3DVertexShader9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=92 a=0x%08X",args[1]);return 0;}o25::push(device,92,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
         case 94:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,94,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);}
         case 96:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,96,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);}
         case 98:{*argumentCount=4;uint32_t pw=args[3];if(args[2]&&pw&&pw<=1024u){o25::push(device,98,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetVertexShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);}
-        case 100:*argumentCount=5;o25::push(device,100,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DVertexBuffer9>(args[2])),args[1],args[3],args[4],0,0,0);return 0;
+        case 100:{*argumentCount=5;auto* s=nativeObject<IDirect3DVertexBuffer9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=100 a=0x%08X",args[2]);return 0;}o25::push(device,100,reinterpret_cast<uintptr_t>(s),args[1],args[3],args[4],0,0,0);return 0;}
         case 102:*argumentCount=3;o25::push(device,102,0,args[1],args[2],0,0,0,0);return 0;
-        case 104:*argumentCount=2;o25::push(device,104,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DIndexBuffer9>(args[1])),0,0,0,0,0,0);return 0;
-        case 107:*argumentCount=2;o25::push(device,107,reinterpret_cast<uintptr_t>(nativeObject<IDirect3DPixelShader9>(args[1])),0,0,0,0,0,0);return 0;
+        case 104:{*argumentCount=2;auto* s=nativeObject<IDirect3DIndexBuffer9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=104 a=0x%08X",args[1]);return 0;}o25::push(device,104,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
+        case 107:{*argumentCount=2;auto* s=nativeObject<IDirect3DPixelShader9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=107 a=0x%08X",args[1]);return 0;}o25::push(device,107,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
         case 109:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,109,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);}
         case 111:{*argumentCount=4;uint32_t pw=args[3]*4u;if(args[2]&&pw&&pw<=1024u){o25::push(device,111,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);}
         case 113:{*argumentCount=4;uint32_t pw=args[3];if(args[2]&&pw&&pw<=1024u){o25::push(device,113,0,args[1],args[3],0,0,0,0,pointer(args[2]),pw);return 0;}o25::drain(true);return device->SetPixelShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);}
@@ -574,7 +574,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     if(__builtin_expect(!entry||static_cast<uint32_t>(entry->kind)!=kind,0)){
         NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","Invalid D3D9 COM call object=%08x token=%08x kind=%u method=%u actualKind=%u",args[0],token,kind,method,
             entry?static_cast<uint32_t>(entry->kind):0);
-        throw std::runtime_error("Invalid guest D3D9 COM object");
+        return method==2?0:D3DERR_INVALIDCALL;
     }
     auto object=entry->native;
     if(kind==2&&!fastDev){fastDevAddr=args[0];fastDev=static_cast<IDirect3DDevice9*>(object);}
