@@ -39,9 +39,9 @@ static void shim_RegOpenKeyExA(void) {
     const char *k = ARGS(1) ? ARGS(1) : "";
     uint32_t h = 0;
     if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed") ||
-                                  !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II"))) h = HKEY_AC;
+                                  !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed: Brotherhood"))) h = HKEY_AC;
     else if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed\\GameUpdate") ||
-                                       !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II\\GameUpdate"))) h = HKEY_ACGU;
+                                       !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed: Brotherhood\\GameUpdate"))) h = HKEY_ACGU;
     else if (ARG(0) == 0x80000002u && !strcasecmp(k, "SOFTWARE\\Ubisoft\\Launcher")) h = HKEY_LAUNCHER;
     TM_INFO("RegOpenKeyExA(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");
     if (!h) RET(2, 5);
@@ -188,7 +188,7 @@ uint32_t tm_find_resource_entry(uint32_t type, uint32_t name);
 static int is_game_exe(uint32_t wpath) {
     char p[1024]; tm_w2u(wpath, p, sizeof p);
     const char *b = p; for (const char *q = p; *q; q++) if (*q == '\\' || *q == '/') b = q + 1;
-    return !strcasecmp(b, "AssassinsCreedIIGame.exe");
+    return !strcasecmp(b, "ACBSP.exe");
 }
 static void shim_GetFileVersionInfoSizeW(void) {
     uint32_t e = is_game_exe(ARG(0)) ? tm_find_resource_entry(16, 1) : 0;

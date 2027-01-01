@@ -458,7 +458,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // ---- game files ------------------------------------------------------------
     File gameDir() {
         String name = getIntent().getStringExtra("game_dir");      // development: another game data folder
-        return new File(getExternalFilesDir(null), name != null && name.matches("[A-Za-z0-9_-]+") ? name : "AssassinsCreed2");
+        return new File(getExternalFilesDir(null), name != null && name.matches("[A-Za-z0-9_-]+") ? name : "AssassinsCreedBrotherhood");
     }
     /** Game profile/config/log directory; the "user" extra selects another one (e.g. to start from a clean profile). */
     File userDir() {
@@ -478,7 +478,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String d;
             try {
                 boolean marker = new File(g, GameImporter.MARKER).isFile();
-                boolean ok = marker || GameImporter.EXE_SHA256.equals(GameImporter.sha256(new File(g, "AssassinsCreedIIGame.exe")));
+                boolean ok = marker || GameImporter.EXE_SHA256.equals(GameImporter.sha256(new File(g, "ACBSP.exe")));
                 d = ok ? S.f(R.string.ready_detail, dirSize(g) / 1e9)
                        : S.t(R.string.exe_wrong);
                 final boolean fok = ok; final String fd = d;
@@ -712,12 +712,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 nativeSetEnv("DXVK_CONFIG_FILE", conf.getAbsolutePath());
             } catch (Exception e) { Log.e(TAG, "dxvk.conf", e); }
         }
-        status.setText("Starting AssassinsCreedIIGame.exe ...");
+        status.setText("Starting ACBSP.exe ...");
         // Report the controllers as connected from the start (handhelds have one built in):
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
-        nativeStart(new File(gameDir(), "AssassinsCreedIIGame.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
+        nativeStart(new File(gameDir(), "ACBSP.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
 

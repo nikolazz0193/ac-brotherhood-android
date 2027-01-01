@@ -39,7 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Full-screen Vortex-style Mod Manager dialog for Assassin's Creed II Recomp,
+ * Full-screen Vortex-style Mod Manager dialog for Assassin's Creed: Brotherhood Recomp,
  * ported from the established Skyrim SE64 Android Mod Manager.
  *
  * <p>Features:
@@ -141,7 +141,7 @@ final class Ac2ModManagerDialog {
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(activity);
-        title.setText("AC II RECOMP  \u00B7  " + tr("MOD MANAGER", "MOD MANAGER"));
+        title.setText("ACB RECOMP  \u00B7  " + tr("MOD MANAGER", "MOD MANAGER"));
         title.setTextColor(COL_GOLD);
         title.setTypeface(Typeface.DEFAULT_BOLD, Typeface.BOLD_ITALIC);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);

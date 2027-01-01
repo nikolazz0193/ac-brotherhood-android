@@ -70,7 +70,7 @@ final class Launcher {
         LinearLayout left = new LinearLayout(a);
         left.setOrientation(LinearLayout.VERTICAL);
         left.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t1 = text("AC II", 54, TEXT, true);
+        TextView t1 = text("ACB", 54, TEXT, true);
         t1.setTypeface(Typeface.create(Typeface.DEFAULT_BOLD, Typeface.BOLD_ITALIC));
         t1.setLetterSpacing(0.02f);
         TextView t2 = text("RECOMP", 54, ACCENT, true);

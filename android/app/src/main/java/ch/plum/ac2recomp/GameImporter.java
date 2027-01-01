@@ -20,7 +20,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 final class GameImporter {
-    static final String EXE_SHA256 = "a4ba454b0e2a9190a42db631574b694cc0dbdcec750106c1b0364b70a6e4d17e";
+    static final String EXE_SHA256 = "ab7de4edb22f5889932859ccfe31d45dfed33ca605d36acdbaa6b25debabc4cc";
     static final String MARKER = ".import-ok";
 
     interface Progress { void update(String file, long done, long total, long bytesPerSecond); }
@@ -49,7 +49,7 @@ final class GameImporter {
     }
 
     static boolean installed(File dir) {
-        return new File(dir, "AssassinsCreedIIGame.exe").isFile() && new File(dir, "DataPC.forge").isFile();
+        return new File(dir, "ACBSP.exe").isFile() && new File(dir, "DataPC.forge").isFile();
     }
 
     static String sha256(File f) throws IOException {
@@ -106,7 +106,7 @@ final class GameImporter {
                 if (!wanted(rel)) continue;
                 d.rel = rel; files.add(d); total += d.size;
             }
-            files.sort((a, b) -> Boolean.compare(!a.rel.equalsIgnoreCase("AssassinsCreedIIGame.exe"), !b.rel.equalsIgnoreCase("AssassinsCreedIIGame.exe")));
+            files.sort((a, b) -> Boolean.compare(!a.rel.equalsIgnoreCase("ACBSP.exe"), !b.rel.equalsIgnoreCase("ACBSP.exe")));
             long need = 0;
             for (Doc d : files) { File f = new File(dest, d.rel); if (!(f.isFile() && f.length() == d.size)) need += d.size; }
             if (need > freeBytes(dest) - (200L << 20))
@@ -121,7 +121,7 @@ final class GameImporter {
                     copy(in, out, d.rel);
                 }
                 n++;
-                if (d.rel.equalsIgnoreCase("AssassinsCreedIIGame.exe")) {
+                if (d.rel.equalsIgnoreCase("ACBSP.exe")) {
                     Result bad = checkExe();
                     if (bad != null) return bad;
                 }
@@ -137,7 +137,7 @@ final class GameImporter {
         for (Doc d : all) {
             String l = d.rel.toLowerCase(Locale.ROOT);
             if (l.equals("assassinscreediigame.exe") || l.endsWith("/assassinscreediigame.exe")) {
-                String p = d.rel.substring(0, d.rel.length() - "AssassinsCreedIIGame.exe".length());
+                String p = d.rel.substring(0, d.rel.length() - "ACBSP.exe".length());
                 if (best == null || p.length() < best.length()) best = p;
             }
         }
@@ -165,7 +165,7 @@ final class GameImporter {
                         if (out.isFile() && e.getSize() >= 0 && out.length() == e.getSize()) { n++; continue; }
                         copyZip(zin, out, rel, counted);
                         n++;
-                        if (rel.equalsIgnoreCase("AssassinsCreedIIGame.exe")) {
+                        if (rel.equalsIgnoreCase("ACBSP.exe")) {
                             sawExe = true;
                             Result bad = checkExe();
                             if (bad != null) return bad;
@@ -173,7 +173,7 @@ final class GameImporter {
                     }
                 }
             }
-            if (!sawExe && !new File(dest, "AssassinsCreedIIGame.exe").isFile())
+            if (!sawExe && !new File(dest, "ACBSP.exe").isFile())
                 return new Result(false, S.t(R.string.imp_no_exe_zip), n, done);
             return finish(n);
         } catch (Exception e) {
@@ -240,7 +240,7 @@ final class GameImporter {
 
     private Result finish(int n) throws IOException {
         if (!installed(dest)) return new Result(false, S.t(R.string.imp_incomplete), n, done);
-        File exe = new File(dest, "AssassinsCreedIIGame.exe");
+        File exe = new File(dest, "ACBSP.exe");
         String h = sha256(exe);
         try (FileOutputStream o = new FileOutputStream(new File(dest, MARKER))) {
             o.write(("sha256=" + h + "\nfiles=" + n + "\nbytes=" + done + "\n").getBytes("UTF-8"));

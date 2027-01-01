@@ -42,7 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Full-screen Nexus Mods Hub &amp; Direct Downloader dialog for Assassin's Creed II,
+ * Full-screen Nexus Mods Hub &amp; Direct Downloader dialog for Assassin's Creed: Brotherhood,
  * ported from the established Skyrim SE64 Android Mod Manager.
  *
  * <p>Provides three integrated modes:
@@ -146,7 +146,7 @@ final class Ac2NexusModsDialog {
         hdr.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(activity);
-        title.setText("\u2605 NEXUS MODS \u00B7 AC II");
+        title.setText("\u2605 NEXUS MODS \u00B7 ACB");
         title.setTextColor(COL_GOLD);
         title.setTypeface(Typeface.DEFAULT_BOLD, Typeface.BOLD_ITALIC);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
@@ -579,7 +579,7 @@ final class Ac2NexusModsDialog {
             lastBrowsedModId = 132;
             if (webView != null) webView.loadUrl(Ac2NexusModsClient.WEB_BASE + "/mods/132?tab=files");
         });
-        Button homeBtn = makeBtn("AC II", false);
+        Button homeBtn = makeBtn("ACB", false);
         homeBtn.setOnClickListener(v -> {
             if (webView != null) webView.loadUrl(Ac2NexusModsClient.WEB_BASE + "/mods/");
         });
