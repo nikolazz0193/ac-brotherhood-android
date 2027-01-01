@@ -316,7 +316,7 @@ template<class T>bool kindMatches(Kind kind){
     else return false;
 }
 template<class T>T* nativeObject(uint32_t address){
-    if(!address)return nullptr;if((address&3u)||objects.find(address)==objects.end()){static int bn=0;if(bn<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad guest D3D9 obj 0x%08X",address);++bn;return nullptr;}Object* entry=findObject(address);if(!entry)throw std::runtime_error("Invalid D3D9 resource handle");
+    if(!address)return nullptr;if((address&3u)||objects.find(address)==objects.end()){static int bn=0;if(bn<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad guest D3D9 obj 0x%08X",address);++bn;return nullptr;}Object* entry=findObject(address);if(!entry)throw std::runtime_error("Invalid D3D9 resource handle");
     if(kindMatches<T>(entry->kind))return static_cast<T*>(entry->native);
     auto native=dynamic_cast<T*>(entry->native);if(!native){static int mm=0;if(mm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","mismatch obj=0x%08X kind=%u",address,static_cast<uint32_t>(entry->kind));return nullptr;}return native;
 }
@@ -507,7 +507,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         if (o25::enabled()) {
       switch(method){
         case 16:o25::g_vpValid=false;break;
-                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 a=0x%08X",args[2]);return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
+                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 dev=0x%08X idx=0x%08X surf=0x%08X objs=%zu",args[0],args[1],args[2],objects.size());return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
                     case 39:{*argumentCount=2;auto* s=nativeObject<IDirect3DSurface9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=39 a=0x%08X",args[1]);return 0;}o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
                     case 41:*argumentCount=1;o25::push(device,41,0,0,0,0,0,0,0);return 0;
                     case 42:*argumentCount=1;o25::push(device,42,0,0,0,0,0,0,0);return 0;
