@@ -103,11 +103,12 @@ static void on_signal(int sig, siginfo_t *si, void *uc) {
             fp = nx;
         }
         for (int i = 0; i < na; i++) {
-            Dl_info di;
-            if (dladdr((void *)ad[i], &di) && di.dli_fbase) {
+            Dl_info di; uintptr_t pa = ad[i]; int ok = dladdr((void *)pa, &di) && di.dli_fbase;
+        if (!ok) { pa = ad[i] & 0x7FFFFFFFFFULL; ok = dladdr((void *)pa, &di) && di.dli_fbase; }
+        if (ok) {
                 const char *fnm = di.dli_fname ? strrchr(di.dli_fname, '/') : 0;
                 fnm = fnm ? fnm + 1 : (di.dli_fname ? di.dli_fname : "?");
-                TM_ERR("BT#%d %s+0x%lX %s", i, fnm, (unsigned long)(ad[i] - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
+                TM_ERR("BT#%d %s+0x%lX %s", i, fnm, (unsigned long)(pa - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
             } else {
                 TM_ERR("BT#%d ?0x%lX", i, (unsigned long)ad[i]);
             }

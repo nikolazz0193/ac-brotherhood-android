@@ -1,3 +1,4 @@
+#include <exception>
 /* D3D9 guest COM bridge over DXVK native.
  * Adapted from nfsu2-recompiled (https://github.com/codepdbh/nfsu2-recompiled, MIT License,
  * android/app/src/main/cpp/d3d9_bridge.cpp at v0.14.13); game-specific fix-ups removed. */
@@ -493,11 +494,13 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // always reports D3D_OK, so the game would keep drawing on the half-reset device and
 // crash (null dereference, Mali reports); until a Reset succeeds the device reads as
 // lost and needing a reset, which the game handles as on Windows.
+static thread_local uint32_t g_lastKind=0,g_lastMethod=0;
+struct AcbTermHook{AcbTermHook(){std::set_terminate([](){auto ep=std::current_exception();if(ep){try{std::rethrow_exception(ep);}catch(const std::exception& e){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT: %s (lastD3D kind=%u m=%u)",e.what(),g_lastKind,g_lastMethod);}catch(...){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT non-std (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);}}else NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","terminate no-exc (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);std::abort();});}} g_acbTermHook;
 bool deviceResetPending=false;
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
     std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};
   while(__builtin_expect(o25::g_draining.load(std::memory_order_acquire),0)){bool r=tm_machine_held();if(r)tm_machine_unlock();std::this_thread::yield();if(r)tm_machine_lock();}
-    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
+    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;g_lastKind=kind;g_lastMethod=method;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
