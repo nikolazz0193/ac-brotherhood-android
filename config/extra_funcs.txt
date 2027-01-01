@@ -87,3 +87,4 @@
 01C5CBEB table_case
 01C5CBF4 table_case
 01C5CBFD table_case
+00FE3300 icall_vtable
