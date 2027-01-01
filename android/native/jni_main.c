@@ -1,3 +1,4 @@
+#include <unwind.h>
 #include <sys/mman.h>
 #include <dlfcn.h>
 #include <ucontext.h>
@@ -54,6 +55,35 @@ static void status_sink(const char *line) {
 
 static volatile uintptr_t g_wp_page = 0;
 static volatile int g_wp_done = 0;
+struct _acb_bt_s { uintptr_t pc[12]; int n; };
+static _Unwind_Reason_Code _acb_bt_cb(struct _Unwind_Context *c, void *a) {
+    struct _acb_bt_s *s = (struct _acb_bt_s *)a;
+    if (s->n < 12) s->pc[s->n++] = (uintptr_t)_Unwind_GetIP(c);
+    return s->n < 12 ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+void acb_bt(const char *tag) {
+    struct _acb_bt_s s; s.n = 0;
+    _Unwind_Backtrace(_acb_bt_cb, &s);
+    for (int i = 1; i < s.n; i++) {
+        uintptr_t pa = s.pc[i] & 0x7FFFFFFFFFULL;
+        Dl_info di;
+        if (dladdr((void *)pa, &di) && di.dli_fbase) {
+            const char *fn = di.dli_fname ? strrchr(di.dli_fname, '/') : 0;
+            fn = fn ? fn + 1 : (di.dli_fname ? di.dli_fname : "?");
+            TM_ERR("  [%s] BT#%d %s+0x%lX %s", tag, i, fn, (unsigned long)(pa - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
+        } else {
+            TM_ERR("  [%s] BT#%d ?0x%lX", tag, i, (unsigned long)pa);
+        }
+    }
+}
+void acb_bt_if_ib1(void) {
+    static int done = 0;
+    if (done || !g_mem_base) return;
+    if (*(volatile uint32_t *)((uintptr_t)g_mem_base + 0x06B7EC44u) == 1u) {
+        done = 1;
+        acb_bt("IB1");
+    }
+}
 void acb_wp_check(void) {
     if (g_wp_done || g_wp_page || !g_mem_base) return;
     uint32_t ib = *(volatile uint32_t *)((uintptr_t)g_mem_base + 0x06B7EC44u);
