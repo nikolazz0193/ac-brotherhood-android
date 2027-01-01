@@ -1,3 +1,5 @@
+#include <dlfcn.h>
+#include <ucontext.h>
 /* JNI host for the lifted game: runs tm_run on a big-stack thread, mirrors
  * the runtime log into logcat and a ring the UI polls, reports fatal signals
  * with the guest state of the faulting thread, hands the activity's Surface to
@@ -54,6 +56,33 @@ static void on_signal(int sig, siginfo_t *si, void *uc) {
         snprintf(msg, sizeof msg, "signal %d at host address %p in guest function %08X", sig, si->si_addr, fn);
     status_sink(msg);
     TM_ERR("CRASH: %s", msg);
+#if defined(__aarch64__)
+    if (uc) { /* acb_bt */
+        ucontext_t *uctx = (ucontext_t *)uc;
+        uintptr_t sp = (uintptr_t)uctx->uc_mcontext.sp;
+        uintptr_t fp = (uintptr_t)uctx->uc_mcontext.regs[29];
+        uintptr_t ad[8]; int na = 0;
+        ad[na++] = (uintptr_t)uctx->uc_mcontext.pc;
+        ad[na++] = (uintptr_t)uctx->uc_mcontext.regs[30];
+        for (int k = 0; k < 6 && fp >= sp && fp - sp < 0x400000 && !(fp & 7); k++) {
+            uintptr_t nx = ((uintptr_t *)fp)[0], rt = ((uintptr_t *)fp)[1];
+            if (!rt) break;
+            ad[na++] = rt;
+            if (nx <= fp || nx - fp > 0x100000) break;
+            fp = nx;
+        }
+        for (int i = 0; i < na; i++) {
+            Dl_info di;
+            if (dladdr((void *)ad[i], &di) && di.dli_fbase) {
+                const char *fnm = di.dli_fname ? strrchr(di.dli_fname, '/') : 0;
+                fnm = fnm ? fnm + 1 : (di.dli_fname ? di.dli_fname : "?");
+                TM_ERR("BT#%d %s+0x%lX %s", i, fnm, (unsigned long)(ad[i] - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
+            } else {
+                TM_ERR("BT#%d ?0x%lX", i, (unsigned long)ad[i]);
+            }
+        }
+    }
+#endif
     tm_dump_state(msg);
     sleep(30);   /* keep the process (and status) visible for the UI poll */
     _exit(128 + sig);
