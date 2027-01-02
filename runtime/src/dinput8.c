@@ -140,8 +140,8 @@ static void dev_GetProperty(void) {
     if (!d || d->kind != DEV_JOYSTICK || !ph) RET(S_OK, 3);
     switch (id) {
     case 4: { int a = prop_axis(d, ph); int i = a >= 0 ? a : 0; wr32(ph + 16, (uint32_t)d->lo[i]); wr32(ph + 20, (uint32_t)d->hi[i]); RET(DI_OK, 3); }   /* DIPROP_RANGE */
-    case 24: wr32(ph + 16, 0xC216046Du); RET(DI_OK, 3);                                                  /* DIPROP_VIDPID */
-    case 12: memset(G2H(ph + 16), 0, 16); tm_u2w("\\?\HID#VID_046D&PID_C216#1&2d595ca7&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", ph + 32, 260); RET(DI_OK, 3);   /* DIPROP_GUIDANDPATH */
+    case 24: wr32(ph + 16, 0x028E045Eu); RET(DI_OK, 3);                                                  /* DIPROP_VIDPID */
+    case 12: memset(G2H(ph + 16), 0, 16); tm_u2w("\\?\HID#VID_045E&PID_028E&IG_00#7&12345678&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", ph + 32, 260); RET(DI_OK, 3);   /* DIPROP_GUIDANDPATH */
     case 19: case 20: tm_u2w(JOY_NAME, ph + 16, 260); RET(DI_OK, 3);                                     /* PRODUCTNAME / INSTANCENAME */
     case 16: wr32(ph + 16, 0); RET(DI_OK, 3);                                                             /* DIPROP_JOYSTICKID */
     default: RET(0x80070002u, 3);                                                                         /* DIERR_UNSUPPORTED-ish */
