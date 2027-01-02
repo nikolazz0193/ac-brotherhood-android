@@ -177,7 +177,7 @@ static void dev_GetDeviceState(void) {
         static uint32_t calls, logs; static uint16_t last = 0xFFFF;
         uint8_t x[16]; uint16_t btn; memset(x, 0, sizeof x); tm_input_pad_get_slot(0, x); memcpy(&btn, x + 4, 2);
         calls++;
-        if (logs < 30 && (calls <= 3 || btn != last)) { logs++; TM_INFO("DirectInput8 pad STATE call %u acquired %d buttons %04X", calls, (int)d->acquired, btn); }
+        if (logs < 50 && (calls <= 3 || btn != last || calls % 600 == 0)) { logs++; TM_INFO("DirectInput8 pad STATE call %u acquired %d buttons %04X", calls, (int)d->acquired, btn); }
         last = btn;
     }
     if (!d || !d->acquired) RET(DIERR_NOTACQUIRED, 3);
@@ -200,7 +200,7 @@ static void dev_GetDeviceData(void) {
         static uint32_t calls, logs; static uint16_t last = 0xFFFF;
         uint8_t x[16]; uint16_t btn; memset(x, 0, sizeof x); tm_input_pad_get_slot(0, x); memcpy(&btn, x + 4, 2);
         calls++;
-        if (logs < 30 && (calls <= 3 || btn != last)) { logs++; TM_INFO("DirectInput8 pad DATA call %u acquired %d buttons %04X", calls, (int)d->acquired, btn); }
+        if (logs < 50 && (calls <= 3 || btn != last || calls % 600 == 0)) { logs++; TM_INFO("DirectInput8 pad DATA call %u acquired %d buttons %04X", calls, (int)d->acquired, btn); }
         last = btn;
     }
     uint32_t want = pcount ? rd32(pcount) : 0, got = 0;
