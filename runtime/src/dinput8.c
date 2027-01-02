@@ -126,7 +126,7 @@ static void dev_GetCapabilities(void) {
     }
     RET(DI_OK, 2);
 }
-static void dev_EnumObjects(void) { RET(DI_OK, 4); }
+static void dev_EnumObjects(void);
 /* properties: rguidProp is a small integer (MAKEDIPROP); DIPROPHEADER { dwSize, dwHeaderSize, dwObj, dwHow } */
 static int prop_axis(DevState *d, uint32_t ph) {
     uint32_t how = rd32(ph + 12), obj = rd32(ph + 8);
@@ -321,6 +321,35 @@ static void di_CreateDevice(void) {
 /* EnumDevices(this, dwDevType, callback, pvRef, dwFlags): the controller of slot 0, when one is
  * connected, for "all devices" and the game-controller class/types. */
 static int g_di_wide;
+static void dev_EnumObjects(void) {
+    uint32_t cb = ARG(1), ref = ARG(2), flags = ARG(3);
+    DevState *d = tm_com_host(ARG(0));
+    int count = 0;
+    if (d && d->kind == DEV_JOYSTICK && cb) {
+        static const struct { uint32_t guid, ofs, type; const char *name; } o[16] = {
+            {0xA36D02E0u,0,0x0002,"X Axis"}, {0xA36D02E1u,4,0x0102,"Y Axis"}, {0xA36D02E2u,8,0x0202,"Z Axis"},
+            {0xA36D02F4u,12,0x0302,"X Rotation"}, {0xA36D02F5u,16,0x0402,"Y Rotation"},
+            {0xA36D02F0u,48,0x0004,"Button 0"}, {0xA36D02F0u,49,0x0104,"Button 1"}, {0xA36D02F0u,50,0x0204,"Button 2"},
+            {0xA36D02F0u,51,0x0304,"Button 3"}, {0xA36D02F0u,52,0x0404,"Button 4"}, {0xA36D02F0u,53,0x0504,"Button 5"},
+            {0xA36D02F0u,54,0x0604,"Button 6"}, {0xA36D02F0u,55,0x0704,"Button 7"}, {0xA36D02F0u,56,0x0804,"Button 8"},
+            {0xA36D02F0u,57,0x0904,"Button 9"}, {0xA36D02F2u,32,0x0010,"Hat Switch"} };
+        uint32_t size = g_di_wide ? 576 : 316, p = tm_galloc(576);
+        for (int i = 0; i < 16; i++) {
+            if ((flags & 0xFF) && !(flags & o[i].type & 0xFF)) continue;
+            memset(G2H(p), 0, 576);
+            wr32(p, size);
+            wr32(p + 4, o[i].guid); wr32(p + 8, 0x11CFC9F3u); wr32(p + 12, 0x4544C7BFu); wr32(p + 16, 0x00005453u);
+            wr32(p + 20, o[i].ofs); wr32(p + 24, o[i].type); wr32(p + 28, i < 5 ? 0x100 : 0);
+            if (g_di_wide) tm_u2w(o[i].name, p + 32, 260);
+            else snprintf((char *)G2H(p + 32), 260, "%s", o[i].name);
+            count++;
+            tm_call_guest(cb, 2, p, ref);
+        }
+        tm_gfree(p);
+    }
+    TM_INFO("DirectInput8 EnumObjects flags %X: %d objects", flags, count);
+    RET(DI_OK, 4);
+}
 static void di_EnumDevices(void) {
     uint32_t type = ARG(1), cb = ARG(2), ref = ARG(3);
     uint8_t st[16];
