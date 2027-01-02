@@ -30,7 +30,7 @@ typedef struct { uint32_t ofs; int what; } JoyObj;
 typedef struct { int kind; int acquired; uint32_t fmt_size; uint32_t data_size; int nobj; JoyObj obj[160]; int32_t lo[8], hi[8]; int wide; } DevState;
 static const uint8_t JOY_GUID_INSTANCE[16] = { 0x01, 0x00, 0xC0, 0xAC, 0x5E, 0x04, 0x8E, 0x02, 0x41, 0x43, 0x52, 0x45, 0x43, 0x4F, 0x4D, 0x50 };
 static const uint8_t JOY_GUID_PRODUCT[16]  = { 0x5E, 0x04, 0x8E, 0x02, 0, 0, 0, 0, 0, 0, 0x50, 0x49, 0x44, 0x56, 0x49, 0x44 };   /* PIDVID */
-#define JOY_NAME "Controller (XBOX 360 For Windows)"
+#define JOY_NAME "Logitech Dual Action"
 int tm_input_pad_get_slot(int i, uint8_t *p);
 
 /* DIDEVICEINSTANCE{A,W}: dwSize, guidInstance, guidProduct, dwDevType, tszInstanceName[260],
@@ -140,8 +140,8 @@ static void dev_GetProperty(void) {
     if (!d || d->kind != DEV_JOYSTICK || !ph) RET(S_OK, 3);
     switch (id) {
     case 4: { int a = prop_axis(d, ph); int i = a >= 0 ? a : 0; wr32(ph + 16, (uint32_t)d->lo[i]); wr32(ph + 20, (uint32_t)d->hi[i]); RET(DI_OK, 3); }   /* DIPROP_RANGE */
-    case 24: wr32(ph + 16, 0x028E045Eu); RET(DI_OK, 3);                                                  /* DIPROP_VIDPID */
-    case 12: memset(G2H(ph + 16), 0, 16); tm_u2w("\\?\HID#VID_045E&PID_028E&IG_00#1&2d595ca7&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", ph + 32, 260); RET(DI_OK, 3);   /* DIPROP_GUIDANDPATH */
+    case 24: wr32(ph + 16, 0xC216046Du); RET(DI_OK, 3);                                                  /* DIPROP_VIDPID */
+    case 12: memset(G2H(ph + 16), 0, 16); tm_u2w("\\?\HID#VID_046D&PID_C216#1&2d595ca7&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", ph + 32, 260); RET(DI_OK, 3);   /* DIPROP_GUIDANDPATH */
     case 19: case 20: tm_u2w(JOY_NAME, ph + 16, 260); RET(DI_OK, 3);                                     /* PRODUCTNAME / INSTANCENAME */
     case 16: wr32(ph + 16, 0); RET(DI_OK, 3);                                                             /* DIPROP_JOYSTICKID */
     default: RET(0x80070002u, 3);                                                                         /* DIERR_UNSUPPORTED-ish */
