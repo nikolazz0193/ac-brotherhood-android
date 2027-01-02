@@ -130,6 +130,7 @@ static void dev_EnumObjects(void);
 /* properties: rguidProp is a small integer (MAKEDIPROP); DIPROPHEADER { dwSize, dwHeaderSize, dwObj, dwHow } */
 static int prop_axis(DevState *d, uint32_t ph) {
     uint32_t how = rd32(ph + 12), obj = rd32(ph + 8);
+    if (how == 2 && (obj & 3)) { static const int m[5] = { J_X, J_Y, J_Z, J_RX, J_RY }; int i = (obj >> 8) & 0xFFFF; return i < 5 ? m[i] : -2; }
     if (how == 1) { for (int i = 0; i < d->nobj; i++) if (d->obj[i].ofs == obj && d->obj[i].what < 8) return d->obj[i].what; return -1; }  /* DIPH_BYOFFSET */
     return -2;                                                                                                               /* device / by id: all axes */
 }

@@ -9,8 +9,8 @@ android {
         applicationId = "ch.plum.acbrecomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.1.30"
+        versionCode = 32
+        versionName = "0.1.31"
         ndk { abiFilters += "arm64-v8a" }
     }
     // libacrecomp.so (runtime + lifted game code) is prebuilt locally with the
