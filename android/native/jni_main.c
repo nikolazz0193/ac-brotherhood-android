@@ -44,10 +44,10 @@ static void log_sink(int level, const char *line) {
     if (g_logfile) { fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line); fflush(g_logfile); }
     pthread_mutex_unlock(&g_mu);
 }
-void acb_dbg(uint32_t tag, uint32_t a, uint32_t b, uint32_t c) { static int n = 0; if (n++ < 24) TM_ERR("DBG %04X a=%08X b=%08X c=%08X", tag, a, b, c); }
+void acb_dbg(uint32_t tag, uint32_t a, uint32_t b, uint32_t c) { static int n = 0; (void)n; (void)tag; (void)a; (void)b; (void)c; }
 void acb_warn_2d10(uint32_t esi, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4) {
     static int n = 0;
-    if (n < 6) TM_WARN("2D10 NULL arg1! esi=%08X a1=%08X a2=%u a3=%u a4=%08X", esi, a1, a2, a3, a4);
+    (void)n; (void)esi; (void)a1; (void)a2; (void)a3; (void)a4;
     n++;
 }
 static void status_sink(const char *line) {
@@ -58,71 +58,9 @@ static void status_sink(const char *line) {
 
 static volatile uintptr_t g_wp_page = 0;
 static volatile int g_wp_done = 0;
-struct _acb_bt_s { uintptr_t pc[12]; int n; };
-static _Unwind_Reason_Code _acb_bt_cb(struct _Unwind_Context *c, void *a) {
-    struct _acb_bt_s *s = (struct _acb_bt_s *)a;
-    if (s->n < 12) s->pc[s->n++] = (uintptr_t)_Unwind_GetIP(c);
-    return s->n < 12 ? _URC_NO_REASON : _URC_END_OF_STACK;
-}
-void acb_bt(const char *tag) {
-    uintptr_t fp = (uintptr_t)__builtin_frame_address(0);
-    uintptr_t ad[12]; int na = 0;
-    ad[na++] = (uintptr_t)__builtin_return_address(0);
-    for (int k = 0; k < 10 && fp && !(fp & 7); k++) {
-        uintptr_t nx = ((uintptr_t *)fp)[0];
-        uintptr_t rt = ((uintptr_t *)fp)[1];
-        if (!rt) break;
-        ad[na++] = rt;
-        if (nx <= fp || nx - fp > 0x100000) break;
-        fp = nx;
-    }
-    TM_ERR("  [%s] bt frames=%d", tag, na);
-    for (int i = 0; i < na; i++) {
-        uintptr_t pa = ad[i]; Dl_info di;
-        int ok = dladdr((void *)pa, &di) && di.dli_fbase;
-        if (!ok) { pa = ad[i] & 0x7FFFFFFFFFULL; ok = dladdr((void *)pa, &di) && di.dli_fbase; }
-        if (ok) {
-            const char *fn = di.dli_fname ? strrchr(di.dli_fname, '/') : 0;
-            fn = fn ? fn + 1 : (di.dli_fname ? di.dli_fname : "?");
-            TM_ERR("  [%s] BT#%d %s+0x%lX %s", tag, i, fn, (unsigned long)(pa - (uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
-        } else {
-            TM_ERR("  [%s] BT#%d ?0x%lX", tag, i, (unsigned long)pa);
-        }
-    }
-}
-void acb_bt_if_ib1(void) {
-    static int done = 0;
-    if (done || !g_mem_base) return;
-    if (*(volatile uint32_t *)((uintptr_t)g_mem_base + 0x06B7EC44u) == 1u) {
-        done = 1;
-        acb_bt("IB1");
-    }
-}
-void acb_wp_check(void) {
-    if (g_wp_done || g_wp_page || !g_mem_base) return;
-    uint32_t ib = *(volatile uint32_t *)((uintptr_t)g_mem_base + 0x06B7EC44u);
-    if (ib >= 0x10000u) {
-        uintptr_t pg = ((uintptr_t)g_mem_base + 0x06B7EC44u) & ~(uintptr_t)4095;
-        if (mprotect((void *)pg, 4096, PROT_READ) == 0) {
-            g_wp_page = pg;
-            TM_ERR("[WP] armed page=0x%lX ib=0x%08X", (unsigned long)pg, ib);
-        }
-    }
-}
 static void on_signal(int sig, siginfo_t *si, void *uc) {
     (void)uc;
     uintptr_t a = (uintptr_t)si->si_addr, b = (uintptr_t)g_mem_base;
-    if (sig == SIGSEGV && g_wp_page && a >= g_wp_page && a < g_wp_page + 4096 && si->si_code == SEGV_ACCERR) {
-        uintptr_t off = (b && a >= b) ? (a - b) : 0;
-        uint32_t ibv = b ? *(volatile uint32_t *)(b + 0x06B7EC44u) : 0;
-        TM_ERR("[WP] WRITE off=0x%08lX ib=0x%08X", (unsigned long)off, ibv);
-        if (off < 0x06B7EC40u || off >= 0x06B7EC48u) {
-            mprotect((void *)g_wp_page, 4096, PROT_READ | PROT_WRITE);
-            g_wp_page = 0;
-            g_wp_done = 1;
-            return;
-        }
-    }
     char msg[256];
     uint32_t fn = tm_cpu_bound() ? g_cur_func : 0;      /* host-only threads have no guest state */
     if (a >= b && a < b + 0x100000000ull)

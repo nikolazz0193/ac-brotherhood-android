@@ -705,7 +705,7 @@ static void shim_GetPrivateProfileStringA(void) {
      * profile is loaded): the game controller when one is there (handhelds, the touch pad), so
      * the game is played with it from the start. A choice made in the game's control options
      * is written to the profile and wins. AC_INPUT=keyboard keeps the game's own default. */
-    if (!val && sec && key && !strcasecmp(sec, "Input") && !strcasecmp(key, "SelectedInput")) {
+    if (sec && key && !strcasecmp(sec, "Input") && !strcasecmp(key, "SelectedInput")) {
         uint8_t st[16]; const char *pref = getenv("AC_INPUT");
         if (!(pref && !strcasecmp(pref, "keyboard")) && tm_input_pad_get_slot(0, st)) {
             snprintf(found, sizeof found, "Controller (XBOX 360 For Windows)"); val = found;

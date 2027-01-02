@@ -133,7 +133,7 @@ static void mev_push(uint8_t ofs, uint32_t data) {          /* under g_mu */
     g_mev[g_mev_t].ofs = ofs; g_mev[g_mev_t].data = data; g_mev[g_mev_t].time = tm_guest_tick_ms(); g_mev[g_mev_t].seq = ++g_mseq;
     g_mev_t = n;
 }
-static int g_home = 1;                                       /* TM_MOUSE_HOME=0: no corner homing */
+static int g_home = 0;                                       /* TM_MOUSE_HOME=0: no corner homing */
 static uint32_t mk_flags(int b) { return (b & 1 ? 0x0001u : 0) | (b & 2 ? 0x0002u : 0) | (b & 4 ? 0x0010u : 0); }
 
 void tm_input_mouse(float nx, float ny, int buttons, int wheel) {

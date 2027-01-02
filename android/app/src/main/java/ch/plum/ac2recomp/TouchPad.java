@@ -118,7 +118,7 @@ public class TouchPad extends View {
 
     private float stickRadius() { return getHeight() * 0.160f; }
     private boolean inStickZone(float x, float y) { return x < getWidth() * 0.42f && y > getHeight() * 0.36f; }
-    private boolean inCameraZone(float x, float y) { return x >= getWidth() * 0.40f; }
+    private boolean inCameraZone(float x, float y) { return !inStickZone(x, y); }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         for (Btn b : btns) {

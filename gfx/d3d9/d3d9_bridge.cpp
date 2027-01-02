@@ -1,6 +1,3 @@
-extern "C" void acb_bt(const char *tag);
-extern "C" void acb_bt_if_ib1(void);
-extern "C" void acb_wp_check(void);
 #include <exception>
 /* D3D9 guest COM bridge over DXVK native.
  * Adapted from nfsu2-recompiled (https://github.com/codepdbh/nfsu2-recompiled, MIT License,
@@ -501,17 +498,16 @@ static thread_local uint32_t g_lastKind=0,g_lastMethod=0;
 struct AcbTermHook{AcbTermHook(){std::set_terminate([](){auto ep=std::current_exception();if(ep){try{std::rethrow_exception(ep);}catch(const std::exception& e){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT: %s (lastD3D kind=%u m=%u)",e.what(),g_lastKind,g_lastMethod);}catch(...){NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","UNCAUGHT non-std (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);}}else NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"TERM","terminate no-exc (lastD3D kind=%u m=%u)",g_lastKind,g_lastMethod);std::abort();});}} g_acbTermHook;
 bool deviceResetPending=false;
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
-    acb_bt_if_ib1();
     std::lock_guard<std::recursive_mutex> _o38_lk{g_o38_d3d_mu};
   while(__builtin_expect(o25::g_draining.load(std::memory_order_acquire),0)){bool r=tm_machine_held();if(r)tm_machine_unlock();std::this_thread::yield();if(r)tm_machine_lock();}
-    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;g_lastKind=kind;g_lastMethod=method;{if(fastDev){static uint32_t pib=0xDEADBEEFu;const uint32_t* ibp=static_cast<const uint32_t*>(pointer(0x06B7EC44u));const uint32_t* vbp=static_cast<const uint32_t*>(pointer(0x06B7EC40u));if(ibp&&*ibp!=pib){static int wn=0;if(wn++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"WATCH","IB 06B7EC44: %08X -> %08X vb=%08X (k=%u m=%u)",pib,*ibp,vbp?*vbp:0,kind,method);pib=*ibp;}}}
+    uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;g_lastKind=kind;g_lastMethod=method;{}
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
         if (o25::enabled()) {
       switch(method){
         case 16:o25::g_vpValid=false;break;
-                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){static int bm=0;if(bm++<16)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=37 dev=0x%08X idx=0x%08X surf=0x%08X objs=%zu",args[0],args[1],args[2],objects.size());{static int b37=0;if(!b37++)acb_bt("M37");}return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
+                    case 37:{*argumentCount=3;auto* s=nativeObject<IDirect3DSurface9>(args[2]);if(args[2]&&!s){return 0;}o25::g_vpValid=false;o25::push(device,37,reinterpret_cast<uintptr_t>(s),args[1],0,0,0,0,0);return 0;}
                     case 39:{*argumentCount=2;auto* s=nativeObject<IDirect3DSurface9>(args[1]);if(args[1]&&!s){static int bm=0;if(bm++<8)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","bad m=39 a=0x%08X",args[1]);return 0;}o25::g_vpValid=false;o25::push(device,39,reinterpret_cast<uintptr_t>(s),0,0,0,0,0,0);return 0;}
                     case 41:*argumentCount=1;o25::push(device,41,0,0,0,0,0,0,0);return 0;
                     case 42:*argumentCount=1;o25::push(device,42,0,0,0,0,0,0,0);return 0;
