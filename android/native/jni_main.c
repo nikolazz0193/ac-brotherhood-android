@@ -485,6 +485,7 @@ JNIEXPORT jint JNICALL Java_ch_plum_ac2recomp_MainActivity_nativePresentCount(JN
 JNIEXPORT void JNICALL Java_ch_plum_ac2recomp_MainActivity_nativePad(JNIEnv *env, jclass c, jint index, jboolean connected, jint buttons, jint lt, jint rt, jint lx, jint ly, jint rx, jint ry) {
     (void)env; (void)c;
     { static int last = -1, logs; if (logs < 25 && buttons != last) { logs++; TM_INFO("input: java pad %d connected %d buttons %04X", (int)index, (int)connected, (unsigned)buttons); } last = buttons; }
+    { static int last = -1, logs; if (logs < 25 && buttons != last) { logs++; TM_INFO("input: java pad %d connected %d buttons %04X", (int)index, (int)connected, (unsigned)buttons); } last = buttons; }
     tm_input_pad_slot(index, connected ? 1 : 0, (uint32_t)buttons, lt, rt, lx, ly, rx, ry);
 }
 

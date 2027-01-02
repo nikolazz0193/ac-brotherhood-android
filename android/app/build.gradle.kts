@@ -9,7 +9,7 @@ android {
         applicationId = "ch.plum.acbrecomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 29
+        versionCode = 30
         versionName = "0.1.28"
         ndk { abiFilters += "arm64-v8a" }
     }
