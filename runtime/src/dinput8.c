@@ -84,6 +84,7 @@ static void joy_state(DevState *d, uint8_t *out, uint32_t cb) {
     tm_input_pad_get_slot(0, x);
     uint16_t buttons; int16_t lx, ly, rx, ry; memcpy(&buttons, x + 4, 2); memcpy(&lx, x + 8, 2); memcpy(&ly, x + 10, 2); memcpy(&rx, x + 12, 2); memcpy(&ry, x + 14, 2);
     uint8_t lt = x[6], rt = x[7];
+    if (cb >= 48) memset(out + 32, 0xFF, 16);
     static const uint16_t btn_bits[10] = { 0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200, 0x0020, 0x0010, 0x0040, 0x0080 };
     for (int i = 0; i < d->nobj; i++) {
         uint32_t ofs = d->obj[i].ofs; int w = d->obj[i].what;
@@ -186,7 +187,17 @@ static void dev_GetDeviceState(void) {
         memset(G2H(buf), 0, cb);
         if (d->kind == DEV_KEYBOARD) tm_input_kbd_state(G2H(buf), cb);
         else if (d->kind == DEV_MOUSE) tm_input_mouse_state(G2H(buf), cb);
-        else if (d->kind == DEV_JOYSTICK) joy_state(d, G2H(buf), cb);
+        else if (d->kind == DEV_JOYSTICK) {
+            joy_state(d, G2H(buf), cb);
+            if (cb >= 58) {
+                uint8_t *o = (uint8_t *)G2H(buf); int32_t ax, ay, pov; uint32_t bits = 0; static uint32_t last; static int n;
+                memcpy(&ax, o, 4); memcpy(&ay, o + 4, 4); memcpy(&pov, o + 32, 4);
+                for (int i = 0; i < 10; i++) if (o[48 + i] & 0x80) bits |= 1u << i;
+                uint32_t key = bits | ((uint32_t)(pov + 1) << 10) | ((ay > 16000 || ay < -16000) ? 0x80000000u : 0);
+                if (n < 12 && (n == 0 || key != last)) { n++; TM_INFO("DirectInput8 pad DATA x %d y %d pov %d btn %03X", ax, ay, pov, bits); }
+                last = key;
+            }
+        }
     }
     RET(DI_OK, 3);
 }
